@@ -193,7 +193,7 @@ input.inp:focus,select.inp:focus,textarea.inp:focus{outline:2px solid #bcd3ee;bo
 .ovh{display:flex;align-items:center;gap:6px;background:linear-gradient(90deg,#e4f2f4,#f6fbfb);color:#0b6370;font-weight:800;font-size:14px;padding:4px 8px;border-bottom:1.5px solid #9ccbd2}
 .ovi{font-size:16px;line-height:1}
 .ovr{display:flex;justify-content:space-between;align-items:center;gap:4px;padding:2px 8px;min-height:19px;border-bottom:1px solid #e3eff1;font-size:10.5px;line-height:1.2}
-.ovr:last-child{border-bottom:0}.ovl{color:#333}.ovv{font-weight:700;white-space:nowrap;color:#111;text-align:right}.ovv em{font-style:normal;color:#b8c4c6;font-weight:400}
+.ovr:last-child{border-bottom:0}.ovl{color:#333}.ovv{font-weight:700;white-space:nowrap;color:#111;text-align:right}.ovv .rtx{display:inline-block;font-size:9.5px;font-weight:600;color:#0b6370;white-space:normal;max-width:150px;line-height:1.25;vertical-align:middle}.rcov td .rtx{display:inline-block;font-size:9px;color:#0b6370;white-space:normal;line-height:1.2}.ovv em{font-style:normal;color:#b8c4c6;font-weight:400}
 .ovp{border:1.5px solid #0f7c8a;border-radius:10px;padding:12px 8px;text-align:center;background:radial-gradient(circle at 50% 0,#e4f2f4,#fff 70%)}
 .ovp-av{width:56px;height:56px;border-radius:50%;margin:0 auto 6px;background:#0f7c8a;color:#fff;font-weight:900;font-size:18px;display:flex;align-items:center;justify-content:center;border:3px solid var(--acc)}
 .ovp-nm{font-size:18px;font-weight:800;color:#0b6370}.ovp-nm small{font-size:12px;margin-left:4px;color:#555}
@@ -1553,11 +1553,22 @@ function policyCovd(p){const o=Object.assign({},p.covd||{});const pr=matchProduc
 function covFromPolicies(c,k){const vals=[];(c.policies||[]).filter(active).forEach(p=>{const t=String(policyCovd(p)[k]||"").trim();if(t)vals.push({t,usd:isUSD(p)})});if(!vals.length)return "";
   let mn=0,mx=0,ok=true;vals.forEach(v=>{const r=parseRange(v.t);if(!r){ok=false;return}const k2=v.usd?usdRate():1;mn+=r.min*k2;mx+=r.max*k2});
   return ok?fmtRange({min:mn,max:mx}):vals.map(v=>v.t).join(" + ")}
-function covPartsPs(ps,k){const raw=[];ps.filter(active).forEach(p=>{const t=String(policyCovd(p)[k]||"").trim();if(t)raw.push({t,usd:isUSD(p),src:stripCode(p.product||"")})});return mergeParts(raw)}
-function mergeParts(raw){let mn=0,mx=0,has=false;const notes=[];raw.forEach(v=>String(v.t).split(/\s*[+＋]\s*/).forEach(part=>{part=part.trim();if(!part)return;const r=parseRange(part);if(r){const k2=v.usd?usdRate():1;mn+=r.min*k2;mx+=r.max*k2;has=true}else{const ex=notes.find(n=>n.t===part);if(ex){if(v.src&&!ex.src.includes(v.src))ex.src.push(v.src)}else notes.push({t:part,src:v.src?[v.src]:[]})}}));
+function covPartsPs(ps,k){const raw=[];ps.filter(active).forEach(p=>{const t=String(policyCovd(p)[k]||"").trim();if(t)raw.push({t,usd:isUSD(p),src:stripCode(p.product||""),p})});return mergeParts(raw)}
+/* 條件型給付文字 → 依條款換成數字或短文字（報表直接顯示，不再用「註」） */
+function paidPrem(p){const st=pd(p.start);if(!st)return 0;const ann=annualRaw(p);if(!ann)return fq(p)===0?num(p.premium):0;const t=today();let y=t.getFullYear()-st.getFullYear()+(new Date(t.getFullYear(),st.getMonth(),st.getDate())<=t?1:0);const py=num(p.payYears);if(py>1)y=Math.min(y,py);return Math.max(y,0)*ann}
+function noteShort(t,p){t=String(t||"").replace(/\s+/g,"").trim();if(!t)return {t:""};
+  const amt=t.match(/^[^\d]{0,8}?([\d,.]+)\s*(萬|元)(?![\d倍%％])/);
+  if(/(已繳|所繳|實繳|總繳)保(險)?費/.test(t)&&p){const m=t.match(/([\d.]+)\s*倍/);const pc=t.match(/([\d.]+)\s*[%％]/);const k=m?parseFloat(m[1]):(pc?parseFloat(pc[1])/100:1);const v=Math.round(paidPrem(p)*k);if(v)return {v}}
+  if(p&&/(基本)?保(險)?(金)?額|保額/.test(t)){const base=policyBase(p);const pr=[...t.matchAll(/([\d.]+)\s*[%％]/g)].map(m=>parseFloat(m[1])/100);const mu=t.match(/保(險)?(金)?額[^\d]{0,4}([\d.]+)\s*倍/);
+    if(base!=null&&base>0){if(pr.length>=2&&/[~～至]/.test(t))return {v:null,r:{min:base*Math.min(...pr),max:base*Math.max(...pr)}};if(pr.length===1)return {v:base*pr[0]};if(mu)return {v:base*parseFloat(mu[3])}}}
+  if(amt&&!/[×x*]/.test(t)){const n=parseFloat(amt[1].replace(/,/g,""));if(isFinite(n)&&n)return {v:amt[2]==="萬"?n*10000:n}}
+  let x=t.replace(/保單價值準備金/g,"保價金").replace(/基本保險金額|保險金額/g,"保額").replace(/被保險人|要保人/g,"").replace(/保險金/g,"").replace(/之|的/g,"").replace(/給付/g,"");
+  x=x.split(/[，。；;：:]/)[0].replace(/[（(][^）)]*[）)]/g,"");if(x.length>16)x=x.slice(0,15)+"…";return {t:x||t.slice(0,15)}}
+function noteHtml(p){const ts=p.notes.map(n=>n.t).filter(Boolean);return ts.length?`<span class="rtx">${esc(ts.join("、"))}</span>`:""}
+function mergeParts(raw){let mn=0,mx=0,has=false;const notes=[];raw.forEach(v=>String(v.t).split(/\s*[+＋]\s*/).forEach(part=>{part=part.trim();if(!part)return;let r=parseRange(part);const k2=v.usd?usdRate():1;if(!r){const sh=noteShort(part,v.p);if(sh.r)r=sh.r;else if(sh.v!=null)r={min:sh.v,max:sh.v};else part=sh.t}if(r){mn+=r.min*k2;mx+=r.max*k2;has=true}else{const ex=notes.find(n=>n.t===part);if(ex){if(v.src&&!ex.src.includes(v.src))ex.src.push(v.src)}else notes.push({t:part,src:v.src?[v.src]:[]})}}));
   return {num:has?fmtRange({min:mn,max:mx}):"",notes}}
 function covParts(c,k){let raw=[];const d=(c.covDetail||{})[k];
-  if(d!=null&&d!=="")raw=[{t:String(d),usd:false,src:""}];else{(c.policies||[]).filter(active).forEach(p=>{const t=String(policyCovd(p)[k]||"").trim();if(t)raw.push({t,usd:isUSD(p),src:stripCode(p.product||"")})});if(!raw.length){const a=covAuto(c)[k];if(a)raw=[{t:a,usd:false,src:""}]}}
+  if(d!=null&&d!=="")raw=[{t:String(d),usd:false,src:""}];else{(c.policies||[]).filter(active).forEach(p=>{const t=String(policyCovd(p)[k]||"").trim();if(t)raw.push({t,usd:isUSD(p),src:stripCode(p.product||""),p})});if(!raw.length){const a=covAuto(c)[k];if(a)raw=[{t:a,usd:false,src:""}]}}
   return mergeParts(raw)}
 /* 年金／生存金排程 */
 function annuitySchedule(members){const rows=[];members.forEach(c=>(c.policies||[]).filter(active).forEach(p=>{const pr=matchProduct(p);if(!pr||!(pr.annuity||[]).length)return;
@@ -1812,9 +1823,7 @@ function buildReport(members,opt){opt=opt||{};const SEC=opt.sec||[1,2,4];
   sections.push({title:"保單明細總表",blocks:blocks.length?blocks:['<div class="empty">尚無保單資料</div>']});}
   // 2. 保障總覽（分類卡片版：每位被保險人一頁）
   if(SEC.includes(2))members.forEach(c=>{const fn=[];
-    const cell=(key,label)=>{const p=covParts(c,key);let mark="";
-      if(p.notes.length){fn.push({who:c.name,item:label,lines:p.notes});mark=`<span class="rfn">註${fn.length}</span>`}
-      return p.num?`${esc(p.num)}${mark?`<span class="rplus">＋</span>${mark}`:""}`:(mark?`<span class="rtxt">依條款</span>${mark}`:"")};
+    const cell=(key,label)=>{const p=covParts(c,key);const nt=noteHtml(p);return p.num?`${esc(p.num)}${nt?`<span class="rplus">＋</span>${nt}`:""}`:nt};
     const ICON={"疾病醫療":"🩺","意外醫療":"🚑","手術醫療":"🏥","實支實付":"🧾","重疾給付":"❤️‍🩹","癌症醫療":"🎗️","長照給付":"🧑‍🦽","失能給付":"🦯","生存給付":"🌱","身故給付":"🕊️","其他保障":"🛡️"};
     const card=gn=>{const g=COVD.find(x=>x[0]===gn);if(!g)return null;const sparse=gn==="其他保障";
       const rows=g[1].map(it=>({l:it[1],v:cell(it[0],it[1])})).filter(r=>!sparse||r.v);if(!rows.length)return null;
@@ -1825,19 +1834,14 @@ function buildReport(members,opt){opt=opt||{};const SEC=opt.sec||[1,2,4];
     const cols=L.map(col=>col.map(x=>typeof x==="string"?card(x):x).filter(Boolean));
     const other=card("其他保障");if(other){const h=cols.map(cl=>cl.reduce((a,x)=>a+x.n,0));cols[h.indexOf(Math.min(...h))].push(other)}
     const blocks=[`<div class="ovg">${cols.map(cl=>`<div class="ovcol">${cl.map(x=>x.html).join("")}</div>`).join("")}</div>`];
-    if(fn.length){const row=(x,n)=>`<tr><td class="rn">註${n+1}</td><td class="rit">${esc(x.item)}</td><td class="rd">${x.lines.map(l=>`<div class="rl">${l.src.length?`<b>${esc(l.src.join("、"))}</b>`:""}${esc(l.t)}</div>`).join("")}</td></tr>`;
-      for(let k=0;k<fn.length;k+=9)blocks.push(`<div class="rnh">📋 條件型給付說明${k?"（續）":` <span>（「註」的項目需依保費、年齡或實際狀況計算）</span>`}</div><table class="rnt"><colgroup><col style="width:44px"><col style="width:150px"><col></colgroup><thead><tr><th>註</th><th>項目</th><th>給付說明</th></tr></thead><tbody>${fn.slice(k,k+9).map((x,j)=>row(x,k+j)).join("")}</tbody></table>`)}
     sections.push({title:`${esc(c.name)} 的當年度保障總覽`,sub:"",blocks})});
   // 3. 保障內容明細（每張保單）
   if(SEC.includes(3)){const units=[];members.forEach(c=>byCompany(c.policies||[]).forEach(({co,items})=>policyGroups(items).forEach(g=>{if(g.items.some(active))units.push({c,co,g})})));
     for(let i=0;i<Math.max(units.length,1);i+=5){const us=units.slice(i,i+5);while(us.length<5)us.push(null);const fn=[];
-      const cell=(u,key,label)=>{if(!u)return"";const p=covPartsPs(u.g.items,key);let mark="";if(p.notes.length){fn.push({who:u.c.name+"｜"+(u.g.no||"未填"),item:label,lines:p.notes});mark=`<span class="rfn">註${fn.length}</span>`}
-        return p.num?`<span class="rv">${esc(p.num)}</span>${mark?`<span class="rplus">＋</span>${mark}`:""}`:(mark?`<span class="rtxt">依條款</span>${mark}`:"")};
+      const cell=(u,key,label)=>{if(!u)return"";const p=covPartsPs(u.g.items,key);const nt=noteHtml(p);return p.num?`<span class="rv">${esc(p.num)}</span>${nt?`<span class="rplus">＋</span>${nt}`:""}`:nt};
       const head=u=>{if(!u)return"";const m=u.g.items.find(x=>!x.rider)||u.g.items[0];return `<div class="rpolh">${coBadge(u.co,16)}<b>${esc(u.c.name)}</b></div><div class="rpoln">${esc(stripCode(m.product||""))}</div><div class="rpolno">${esc(u.g.no||"保單號碼未填")}</div>`};
       const tbls=covdTables(`<colgroup><col style="width:40px"><col style="width:150px"><col span="5"></colgroup>`,`<thead><tr><th colspan="2" class="rins">保單</th>${us.map(u=>`<th class="rname">${head(u)}</th>`).join("")}</tr></thead>`,cell,us," rpol");
       const blocks=tbls.slice();
-      if(fn.length){const row=(x,n)=>`<tr><td class="rn">註${n+1}</td><td class="rw">${esc(x.who)}</td><td class="rit">${esc(x.item)}</td><td class="rd">${x.lines.map(l=>`<div class="rl">${esc(l.t)}</div>`).join("")}</td></tr>`;
-        for(let k=0;k<fn.length;k+=9)blocks.push(`<div class="rnh">📋 條件型給付說明${k?"（續）":""}</div><table class="rnt"><colgroup><col style="width:44px"><col style="width:130px"><col style="width:120px"><col></colgroup><thead><tr><th>註</th><th>保單</th><th>項目</th><th>給付說明</th></tr></thead><tbody>${fn.slice(k,k+9).map((x,j)=>row(x,k+j)).join("")}</tbody></table>`)}
       sections.push({title:"保障內容明細（逐張保單）",sub:units.length>5?`第 ${i/5+1} 組`:"",blocks})}}
   // 4. 逐月保費一覽表
   if(SEC.includes(4)){
