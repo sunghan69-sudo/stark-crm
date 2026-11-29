@@ -1878,18 +1878,23 @@ function buildReport(members,opt){opt=opt||{};const SEC=opt.sec||[1,2,4];
 function ageAtD(c,d){const b=pd(c&&c.birthday);if(!b||!d)return null;let a=d.getFullYear()-b.getFullYear();if(d<new Date(d.getFullYear(),b.getMonth(),b.getDate()))a--;return a}
 function startAge(c,p){return ageAtD(c,pd(p.start))}
 /* 保障到幾歲：手填優先；終身→110；一年一續附約→75；定期／年期型→投保年齡＋年期；其餘→110 */
-function covEndAge(c,p){if(num(p.coverTo))return num(p.coverTo);const n=String(p.product||"");const sa=startAge(c,p);const py=num(p.payYears);
-  if(/終身/.test(n))return 110;if(p.rider&&py<=1&&!/豁免/.test(n))return 75;
-  if((/定期|年期|\d+年/.test(n.replace(/繳費/g,""))||p.rider)&&py>1&&sa!=null)return Math.min(110,sa+py);return 110}
+function inForce(p){return !p.status||p.status==="有效"||p.status==="繳清"}
+function isTerm(p){const n=String(p.product||"");return !/終身/.test(n)&&(/定期|年期|\d+年/.test(n.replace(/繳費/g,""))||!!p.rider)&&num(p.payYears)>1}
+function ageY(c,Y){const b=pd(c&&c.birthday);return b?Y-b.getFullYear():null}
+/* 保障到幾歲：手填優先；名稱寫「至/到XX歲」「XX歲滿期」；終身→110；一年一續附約→75；定期／年期型→投保年齡＋年期（缺生日回 null＝投保後 N 年）；其餘→110 */
+function covEndAge(c,p){if(num(p.coverTo))return num(p.coverTo);const n=String(p.product||"");const m=n.match(/(?:至|到)\s*(\d{2,3})\s*歲|(\d{2,3})\s*歲\s*(?:滿期|屆滿|期滿)/);if(m)return +(m[1]||m[2]);
+  if(/終身/.test(n))return 110;const py=num(p.payYears);if(p.rider&&py<=1&&!/豁免/.test(n))return 75;
+  if(isTerm(p)){const sa=startAge(c,p);return sa==null?null:Math.min(110,sa+py)}return 110}
+function covPeriodText(c,p){const sa=startAge(c,p),ea=covEndAge(c,p);if(ea==null)return `投保後 ${num(p.payYears)} 年`;return sa!=null?`${sa}歲~${ea}歲`:`至 ${ea} 歲`}
 function covEndAuto(c,p){const t=p.coverTo;p.coverTo="";const v=covEndAge(c,p);p.coverTo=t;return v}
 /* 某一保單項目在西元年 Y 的應繳年繳保費（以保單年度估算；一年一續附約以現行保費續繳至保障屆滿） */
 function premInYear(c,p,grp,Y){if(!active(p))return 0;const st=pd(p.start);if(!st)return 0;const k=Y-st.getFullYear()+1;if(k<1)return 0;const f=fq(p);
   if(!f)return k===1?num(p.premium):0;const ann=annualRaw(p);if(!ann)return 0;const py=num(p.payYears);const n=String(p.product||"");
-  if(/豁免/.test(n)&&py<=1){const main=(grp||[]).find(x=>!x.rider);const mpy=main?num(main.payYears):0;const mst=main?pd(main.start):null;if(mpy>1&&mst)return (Y-mst.getFullYear()+1)<=mpy?ann:0;return 0}
-  if(py>1)return k<=py?ann:0;const a=ageAtD(c,new Date(Y,st.getMonth(),st.getDate()));if(a==null)return k<=30?ann:0;return a<=covEndAge(c,p)?ann:0}
+  if(/豁免/.test(n)&&py<=1){const main=(grp||[]).find(x=>!x.rider);const mpy=main?num(main.payYears):0;const mst=main?pd(main.start):null;if(mpy>1&&mst)return (Y-mst.getFullYear()+1)<=mpy?ann:0;return k<=20?ann:0}
+  if(py>1)return k<=py?ann:0;const a=ageY(c,Y);const e=covEndAge(c,p);if(a==null||e==null)return k<=30?ann:0;return a<=e?ann:0}
 function covNum(p,key){const t=String(policyCovd(p)[key]||"").trim();if(!t)return 0;let v=0;t.split(/\s*[+＋]\s*/).forEach(x=>{const r=parseRange(x);if(r)v+=r.min});return v*(isUSD(p)?usdRate():1)}
-function inCover(c,p,Y){if(!active(p))return false;const st=pd(p.start);if(!st||Y<st.getFullYear())return false;const a=ageAtD(c,new Date(Y,st.getMonth(),st.getDate()));if(a==null)return true;return a<=covEndAge(c,p)}
-function yrRange(members){const y0=today().getFullYear();let maxAge=0;members.forEach(c=>{const a=age(c.birthday);if(a!==""&&a>maxAge)maxAge=a});const n=Math.max(30,Math.min(100-(maxAge||40),70)+1);return Array.from({length:n},(_,i)=>y0+i)}
+function inCover(c,p,Y){if(!inForce(p))return false;const st=pd(p.start);if(!st||Y<st.getFullYear())return false;const e=covEndAge(c,p);if(e==null)return (Y-st.getFullYear()+1)<=num(p.payYears);const a=ageY(c,Y);if(a==null)return true;return a<=e}
+function yrRange(members){const y0=today().getFullYear();let minAge=200;members.forEach(c=>{const a=age(c.birthday);if(a!==""&&a<minAge)minAge=a});if(minAge===200)minAge=40;const n=Math.max(30,Math.min(100-minAge,70)+1);return Array.from({length:n},(_,i)=>y0+i)}
 function chunkRows(rows,per){const o=[];for(let i=0;i<rows.length;i+=per)o.push(rows.slice(i,i+per));return o.length?o:[[]]}
 function wanS(v){return v?(v>=10000?(Math.floor(v/1000)/10).toLocaleString("zh-TW")+"萬":fmt(Math.round(v))+"元"):""}
 const YR_NOTE=`<div class="rnote">＊以保單年度推估、未含保費調整：一年一續附約以現行保費估算至保障屆滿（未填時預設 75 歲），實際保費依年齡調整。外幣依設定匯率換算新台幣加總。保障期間可在各保單「保障至（歲）」修正。</div>`;
@@ -1898,32 +1903,32 @@ function yearlyPremSec(members,sections){const Ys=yrRange(members);
   let last=Ys.length;while(last>1&&tot[last-1].every(v=>!v))last--;const ys=Ys.slice(0,Math.max(last+1,10));
   for(let m=0;m<members.length;m+=4){const ms=members.slice(m,m+4);
     chunkRows(ys.map((Y,i)=>({Y,v:tot[i].slice(m,m+4)})),32).forEach((rows,ci)=>{
-      const t=`<table class="ryr"><thead><tr><th rowspan="2">民國</th>${ms.map(c=>`<th colspan="2">${esc(c.name)}</th>`).join("")}<th rowspan="2">合計保費</th></tr><tr>${ms.map(()=>`<th>年齡</th><th>金額</th>`).join("")}</tr></thead><tbody>${rows.map(r=>`<tr><td>${r.Y-1911}</td>${ms.map((c,j)=>{const a=ageAtD(c,new Date(r.Y,11,31));return `<td class="ra">${a!=null?a:""}</td><td class="rnum">${r.v[j]?fmt(Math.round(r.v[j])):""}</td>`}).join("")}<td class="rnum"><b>${(t=>t?fmt(t):"")(Math.round(r.v.reduce((a,b)=>a+b,0)))}</b></td></tr>`).join("")}</tbody></table>`;
+      const t=`<table class="ryr"><thead><tr><th rowspan="2">民國</th>${ms.map(c=>`<th colspan="2">${esc(c.name)}</th>`).join("")}<th rowspan="2">合計保費</th></tr><tr>${ms.map(()=>`<th>年齡</th><th>金額</th>`).join("")}</tr></thead><tbody>${rows.map(r=>`<tr><td>${r.Y-1911}</td>${ms.map((c,j)=>{const a=ageY(c,r.Y);return `<td class="ra">${a!=null?a:""}</td><td class="rnum">${r.v[j]?fmt(Math.round(r.v[j])):""}</td>`}).join("")}<td class="rnum"><b>${(t=>t?fmt(t):"")(Math.round(r.v.reduce((a,b)=>a+b,0)))}</b></td></tr>`).join("")}</tbody></table>`;
       sections.push({title:"逐年保費預估表總覽",sub:ci?"（續）":"",blocks:[t,YR_NOTE]})})}
   members.forEach(c=>{const gs=policyGroups(c.policies||[]).filter(g=>g.items.some(active)&&ys.some(Y=>g.items.some(p=>premInYear(c,p,g.items,Y))));if(!gs.length)return;
     for(let i=0;i<gs.length;i+=6){const cs=gs.slice(i,i+6);
       chunkRows(ys,32).forEach((rows,ci)=>{const head=g=>{const mn=g.items.find(x=>!x.rider)||g.items[0];return `<div class="rpolh">${coBadge(polCo(mn),14)}<small>${esc(g.no||"")}</small></div><div class="rpoln">${esc(stripCode(mn.product||""))}</div><small>${num(mn.payYears)?num(mn.payYears)+"年":""}｜${esc(sumLabel(mn))}｜${rocDate(mn.start)}</small>`};
-        const t=`<table class="ryr"><thead><tr><th>民國</th><th>年齡</th>${cs.map(g=>`<th class="rname">${head(g)}</th>`).join("")}</tr></thead><tbody>${rows.map(Y=>`<tr><td>${Y-1911}</td><td class="ra">${(a=>a!=null?a:"")(ageAtD(c,new Date(Y,11,31)))}</td>${cs.map(g=>{const usd=g.items.some(isUSD);const v=g.items.reduce((a,p)=>a+premInYear(c,p,g.items,Y),0);return `<td class="rnum">${v?fmt(Math.round(v))+(usd?" 美元":""):""}</td>`}).join("")}</tr>`).join("")}</tbody></table>`;
+        const t=`<table class="ryr"><thead><tr><th>民國</th><th>年齡</th>${cs.map(g=>`<th class="rname">${head(g)}</th>`).join("")}</tr></thead><tbody>${rows.map(Y=>`<tr><td>${Y-1911}</td><td class="ra">${(a=>a!=null?a:"")(ageY(c,Y))}</td>${cs.map(g=>{const usd=g.items.some(isUSD);const v=g.items.reduce((a,p)=>a+premInYear(c,p,g.items,Y),0);return `<td class="rnum">${v?fmt(Math.round(v))+(usd?" 美元":""):""}</td>`}).join("")}</tr>`).join("")}</tbody></table>`;
         sections.push({title:`${esc(c.name)} 的逐年保費預估表明細`,sub:(gs.length>6?`第 ${i/6+1} 組`:"")+(ci?"（續）":""),blocks:[t,YR_NOTE]})})}})}
 function deathSec(members,sections){const Ys=yrRange(members);const K=[["d_gen","疾病"],["d_acc","意外"],["d_can","癌症"]];
   const val=(c,ps,Y,k)=>ps.reduce((a,p)=>a+(inCover(c,p,Y)?covNum(p,k):0),0);
-  const DN=`<div class="rnote">＊以目前保額推估，並依各保單保障期間計算；增額型、利變型、投資型保單實際金額可能不同，請以保險公司試算為準。疾病／意外／癌症身故擇一給付，不可重複計算。</div>`;
+  const DN=`<div class="rnote">＊以目前保額推估，並依各保單保障期間計算；增額型、利變型、投資型保單實際金額可能不同，請以保險公司試算為準。區間型給付以最低金額推估；減額繳清件以原保額列示，實際以繳清後保額為準。疾病／意外／癌症身故擇一給付，不可重複計算。</div>`;
   for(let m=0;m<members.length;m+=4){const ms=members.slice(m,m+4);
-    chunkRows(Ys,32).forEach((rows,ci)=>{const t=`<table class="ryr"><thead><tr><th rowspan="2">民國</th>${ms.map(c=>`<th colspan="4">${esc(c.name)}</th>`).join("")}</tr><tr>${ms.map(()=>`<th>年齡</th>${K.map(k=>`<th>${k[1]}</th>`).join("")}`).join("")}</tr></thead><tbody>${rows.map(Y=>`<tr><td>${Y-1911}</td>${ms.map(c=>{const ps=c.policies||[];const a=ageAtD(c,new Date(Y,11,31));return `<td class="ra">${a!=null?a:""}</td>${K.map(k=>`<td class="rnum">${wanS(val(c,ps,Y,k[0]))}</td>`).join("")}`}).join("")}</tr>`).join("")}</tbody></table>`;
+    chunkRows(Ys,32).forEach((rows,ci)=>{const t=`<table class="ryr"><thead><tr><th rowspan="2">民國</th>${ms.map(c=>`<th colspan="4">${esc(c.name)}</th>`).join("")}</tr><tr>${ms.map(()=>`<th>年齡</th>${K.map(k=>`<th>${k[1]}</th>`).join("")}`).join("")}</tr></thead><tbody>${rows.map(Y=>`<tr><td>${Y-1911}</td>${ms.map(c=>{const ps=c.policies||[];const a=ageY(c,Y);return `<td class="ra">${a!=null?a:""}</td>${K.map(k=>`<td class="rnum">${wanS(val(c,ps,Y,k[0]))}</td>`).join("")}`}).join("")}</tr>`).join("")}</tbody></table>`;
       sections.push({title:"身故／完全失能保障總覽",sub:ci?"（續）":"",blocks:[t,DN]})})}
-  members.forEach(c=>{const gs=policyGroups(c.policies||[]).filter(g=>g.items.some(p=>active(p)&&K.some(k=>covNum(p,k[0]))));if(!gs.length)return;
+  members.forEach(c=>{const gs=policyGroups(c.policies||[]).filter(g=>g.items.some(p=>inForce(p)&&K.some(k=>covNum(p,k[0]))));if(!gs.length)return;
     for(let i=0;i<gs.length;i+=4){const cs=gs.slice(i,i+4);
       chunkRows(Ys,32).forEach((rows,ci)=>{const head=g=>{const mn=g.items.find(x=>!x.rider)||g.items[0];return `<div class="rpolh">${coBadge(polCo(mn),14)}<small>${esc(g.no||"")}</small></div><div class="rpoln">${esc(stripCode(mn.product||""))}</div>`};
-        const t=`<table class="ryr"><thead><tr><th rowspan="2">民國</th><th rowspan="2">年齡</th>${cs.map(g=>`<th colspan="3" class="rname">${head(g)}</th>`).join("")}</tr><tr>${cs.map(()=>K.map(k=>`<th>${k[1]}</th>`).join("")).join("")}</tr></thead><tbody>${rows.map(Y=>`<tr><td>${Y-1911}</td><td class="ra">${(a=>a!=null?a:"")(ageAtD(c,new Date(Y,11,31)))}</td>${cs.map(g=>K.map(k=>`<td class="rnum">${wanS(val(c,g.items,Y,k[0]))}</td>`).join("")).join("")}</tr>`).join("")}</tbody></table>`;
+        const t=`<table class="ryr"><thead><tr><th rowspan="2">民國</th><th rowspan="2">年齡</th>${cs.map(g=>`<th colspan="3" class="rname">${head(g)}</th>`).join("")}</tr><tr>${cs.map(()=>K.map(k=>`<th>${k[1]}</th>`).join("")).join("")}</tr></thead><tbody>${rows.map(Y=>`<tr><td>${Y-1911}</td><td class="ra">${(a=>a!=null?a:"")(ageY(c,Y))}</td>${cs.map(g=>K.map(k=>`<td class="rnum">${wanS(val(c,g.items,Y,k[0]))}</td>`).join("")).join("")}</tr>`).join("")}</tbody></table>`;
         sections.push({title:`${esc(c.name)} 的身故／完全失能逐年保障明細`,sub:(gs.length>4?`第 ${i/4+1} 組`:"")+(ci?"（續）":""),blocks:[t,DN]})})}})}
 function medPeriodSec(members,sections){const G=["意外醫療","疾病醫療","手術醫療","實支實付","重疾給付","癌症醫療","長照給付"];
   members.forEach(c=>{const blocks=[];
     G.forEach(gn=>{const g=COVD.find(x=>x[0]===gn);if(!g)return;g[1].forEach(([k,lab])=>{const rows=[];
-      (c.policies||[]).filter(active).forEach(p=>{const v=String(policyCovd(p)[k]||"").trim();if(!v)return;const sa=startAge(c,p);const ea=covEndAge(c,p);const grp=(c.policies||[]).filter(x=>(x.policyNo||"")===(p.policyNo||""));
-        const py=num(p.payYears)>1?num(p.payYears)+"年":(/豁免/.test(p.product||"")?"--":"01年");rows.push(`<tr><td>${coBadge(polCo(p),14)} ${esc(polCo(p).replace(/人壽|產險/,""))}</td><td>${esc(p.policyNo||"")}</td><td class="rl">${esc(stripCode(p.product||""))}</td><td>${py}</td><td class="rnum">${esc(v)}${isUSD(p)?" (美元)":""}</td><td>${sa!=null?sa+"歲~"+ea+"歲":"~"+ea+"歲"}${num(p.coverTo)?"":"<small>*</small>"}</td></tr>`)});
+      (c.policies||[]).filter(inForce).forEach(p=>{const v=String(policyCovd(p)[k]||"").trim();if(!v)return;const grp=(c.policies||[]).filter(x=>(x.policyNo||"")===(p.policyNo||""));
+        const py=num(p.payYears)>1?num(p.payYears)+"年":(/豁免/.test(p.product||"")?"--":"01年");rows.push(`<tr><td>${coBadge(polCo(p),14)} ${esc(polCo(p).replace(/人壽|產險/,""))}</td><td>${esc(p.policyNo||"")}</td><td class="rl">${esc(stripCode(p.product||""))}</td><td>${py}</td><td class="rnum">${esc(v)}${isUSD(p)?" (美元)":""}</td><td>${esc(covPeriodText(c,p))}${num(p.coverTo)?"":"<small>*</small>"}${p.status==="繳清"?"<small>（繳清）</small>":""}</td></tr>`)});
       if(rows.length)blocks.push(`<table class="rper"><thead><tr><th colspan="6" class="rpg"><span>${gn}</span>${esc(lab)}</th></tr><tr><th>公司</th><th>保單號碼</th><th>險種</th><th>繳費年期</th><th>給付金額</th><th>保障期間</th></tr></thead><tbody>${rows.join("")}</tbody></table>`)})});
     if(!blocks.length)blocks.push('<div class="empty">尚無醫療保障資料</div>');
-    blocks.push(`<div class="rnote">＊保障期間標「*」者為系統依商品名稱推估（終身→110 歲、一年一續附約→75 歲、定期型→投保年齡＋年期），可在保單「保障至（歲）」修正。給付金額依商品庫或保單明細，實際以條款為準。</div>`);
+    blocks.push(`<div class="rnote">＊保障期間標「*」者為系統依商品名稱推估（名稱有「至XX歲」依名稱；終身→110 歲、一年一續附約→75 歲、定期型→投保年齡＋年期），可在保單「保障至（歲）」修正。給付金額依商品庫或保單明細，實際以條款為準。</div>`);
     sections.push({title:`${esc(c.name)} 的基本醫療保障期間表`,sub:"",blocks})})}
 /* ========== 報表封面 ========== */
 function coverHtml(members,style,no){const P=S.profile||{};const fam=members.length>1;const c0=members[0];
