@@ -193,7 +193,7 @@ input.inp:focus,select.inp:focus,textarea.inp:focus{outline:2px solid #bcd3ee;bo
 .ovh{display:flex;align-items:center;gap:6px;background:linear-gradient(90deg,#e4f2f4,#f6fbfb);color:#0b6370;font-weight:800;font-size:14px;padding:4px 8px;border-bottom:1.5px solid #9ccbd2}
 .ovi{font-size:16px;line-height:1}
 .ovr{display:flex;justify-content:space-between;align-items:center;gap:4px;padding:2px 8px;min-height:19px;border-bottom:1px solid #e3eff1;font-size:10.5px;line-height:1.2}
-.ovr:last-child{border-bottom:0}.ovl{color:#333}.ovv{font-weight:700;white-space:nowrap;color:#111;text-align:right}.ovv .rtx{display:inline-block;font-size:9.5px;font-weight:600;color:#0b6370;white-space:normal;max-width:150px;line-height:1.25;vertical-align:middle}.rcov td .rtx{display:inline-block;font-size:9px;color:#0b6370;white-space:normal;line-height:1.2}.ovv em{font-style:normal;color:#b8c4c6;font-weight:400}
+.ovr:last-child{border-bottom:0}.ovl{color:#333}.ovv{font-weight:700;white-space:nowrap;color:#111;text-align:right}.rck{color:#0f7c8a;font-weight:900;font-size:12px}.ovv .rtx{display:inline-block;font-size:9.5px;font-weight:600;color:#0b6370;white-space:normal;max-width:150px;line-height:1.25;vertical-align:middle}.rcov td .rtx{display:inline-block;font-size:9px;color:#0b6370;white-space:normal;line-height:1.2}.ovv em{font-style:normal;color:#b8c4c6;font-weight:400}
 .ovp{border:1.5px solid #0f7c8a;border-radius:10px;padding:12px 8px;text-align:center;background:radial-gradient(circle at 50% 0,#e4f2f4,#fff 70%)}
 .ovp-av{width:56px;height:56px;border-radius:50%;margin:0 auto 6px;background:#0f7c8a;color:#fff;font-weight:900;font-size:18px;display:flex;align-items:center;justify-content:center;border:3px solid var(--acc)}
 .ovp-nm{font-size:18px;font-weight:800;color:#0b6370}.ovp-nm small{font-size:12px;margin-left:4px;color:#555}
@@ -1568,7 +1568,7 @@ function noteShort(t,p){t=String(t||"").replace(/\s+/g,"").trim();if(!t)return {
   if(/^豁免(續期)?保(險)?費$/.test(x)&&segs.length>1)x=segs[0];
   x=x.replace(/保單價值準備金/g,"保價金").replace(/基本保險金額|保險金額/g,"保額").replace(/被保險人|要保人/g,"").replace(/保險金/g,"").replace(/之|的/g,"").replace(/^給付/,"").replace(/經(醫師)?診斷確定|經醫師診斷/g,"").replace(/[（(][^）)]*[）)]/g,"");
   if(x.length>16)x=x.slice(0,15)+"…";return {t:x||t.slice(0,15)}}
-function noteHtml(p){const ts=p.notes.map(n=>n.t).filter(Boolean);return ts.length?`<span class="rtx">${esc(ts.join("、"))}</span>`:""}
+function noteHtml(p){return p.notes.some(n=>n.t)?`<span class="rck" title="${esc(p.notes.map(n=>n.t).join("、"))}">✓</span>`:""}
 function mergeParts(raw){let mn=0,mx=0,has=false;const notes=[];raw.forEach(v=>String(v.t).split(/\s*[+＋]\s*/).forEach(part=>{part=part.trim();if(!part)return;let r=parseRange(part);const k2=v.usd?usdRate():1;if(!r){const sh=noteShort(part,v.p);if(sh.r)r=sh.r;else if(sh.v!=null)r={min:sh.v,max:sh.v};else part=sh.t}if(r){mn+=r.min*k2;mx+=r.max*k2;has=true}else{const ex=notes.find(n=>n.t===part);if(ex){if(v.src&&!ex.src.includes(v.src))ex.src.push(v.src)}else notes.push({t:part,src:v.src?[v.src]:[]})}}));
   return {num:has?fmtRange({min:mn,max:mx}):"",notes}}
 function covParts(c,k){let raw=[];const d=(c.covDetail||{})[k];
@@ -1827,7 +1827,7 @@ function buildReport(members,opt){opt=opt||{};const SEC=opt.sec||[1,2,4];
   sections.push({title:"保單明細總表",blocks:blocks.length?blocks:['<div class="empty">尚無保單資料</div>']});}
   // 2. 保障總覽（分類卡片版：每位被保險人一頁）
   if(SEC.includes(2))members.forEach(c=>{const fn=[];
-    const cell=(key,label)=>{const p=covParts(c,key);const nt=noteHtml(p);return p.num?`${esc(p.num)}${nt?`<span class="rplus">＋</span>${nt}`:""}`:nt};
+    const cell=(key,label)=>{const p=covParts(c,key);const nt=noteHtml(p);return p.num?esc(p.num):nt};
     const ICON={"疾病醫療":"🩺","意外醫療":"🚑","手術醫療":"🏥","實支實付":"🧾","重疾給付":"❤️‍🩹","癌症醫療":"🎗️","長照給付":"🧑‍🦽","失能給付":"🦯","生存給付":"🌱","身故給付":"🕊️","其他保障":"🛡️"};
     const card=gn=>{const g=COVD.find(x=>x[0]===gn);if(!g)return null;const sparse=gn==="其他保障";
       const rows=g[1].map(it=>({l:it[1],v:cell(it[0],it[1])})).filter(r=>!sparse||r.v);if(!rows.length)return null;
@@ -1842,7 +1842,7 @@ function buildReport(members,opt){opt=opt||{};const SEC=opt.sec||[1,2,4];
   // 3. 保障內容明細（每張保單）
   if(SEC.includes(3)){const units=[];members.forEach(c=>byCompany(c.policies||[]).forEach(({co,items})=>policyGroups(items).forEach(g=>{if(g.items.some(active))units.push({c,co,g})})));
     for(let i=0;i<Math.max(units.length,1);i+=5){const us=units.slice(i,i+5);while(us.length<5)us.push(null);const fn=[];
-      const cell=(u,key,label)=>{if(!u)return"";const p=covPartsPs(u.g.items,key);const nt=noteHtml(p);return p.num?`<span class="rv">${esc(p.num)}</span>${nt?`<span class="rplus">＋</span>${nt}`:""}`:nt};
+      const cell=(u,key,label)=>{if(!u)return"";const p=covPartsPs(u.g.items,key);const nt=noteHtml(p);return p.num?`<span class="rv">${esc(p.num)}</span>`:nt};
       const head=u=>{if(!u)return"";const m=u.g.items.find(x=>!x.rider)||u.g.items[0];return `<div class="rpolh">${coBadge(u.co,16)}<b>${esc(u.c.name)}</b></div><div class="rpoln">${esc(stripCode(m.product||""))}</div><div class="rpolno">${esc(u.g.no||"保單號碼未填")}</div>`};
       const tbls=covdTables(`<colgroup><col style="width:40px"><col style="width:150px"><col span="5"></colgroup>`,`<thead><tr><th colspan="2" class="rins">保單</th>${us.map(u=>`<th class="rname">${head(u)}</th>`).join("")}</tr></thead>`,cell,us," rpol");
       const blocks=tbls.slice();
