@@ -1902,13 +1902,21 @@ function premInYear(c,p,grp,Y){if(!active(p))return 0;const st=pd(p.start);if(!s
   if(py>1)return k<=py?ann:0;const a=ageY(c,Y);const e=covEndAge(c,p);if(a==null||e==null)return k<=30?ann:0;return a<=e?ann:0}
 /* 匯入國泰健檢的逐年身故明細：存在客戶上，以保單號碼為 key */
 function applyDeathYears(tgt,data,name,nGroups){const dy=data&&data.deathYears||{};let src=dy[name];const ks=Object.keys(dy);if(!src&&ks.length===1&&nGroups===1)src=dy[ks[0]];if(!src||!Object.keys(src).length)return;
-  tgt.deathYears=Object.assign({},tgt.deathYears||{},src);tgt.deathYearsAt=ds(today());
-  const tot=(data.deathTot||{})[name]||(ks.length===1?(data.deathTot||{})[ks[0]]:null);if(tot&&Object.keys(tot).length){tgt.deathTot=tot;tgt.deathTotNos=Object.keys(src).sort().join(",")}else delete tgt.deathTot}
+  tgt.deathYears=Object.assign({},tgt.deathYears||{},src);tgt.deathYearsAt=ds(today());tgt.deathYearsSt=Object.assign({},tgt.deathYearsSt||{});Object.keys(src).forEach(no=>{delete tgt.deathYearsSt[no];tgt._dySnap=1});
+  const tot=(data.deathTot||{})[name]||(ks.length===1?(data.deathTot||{})[ks[0]]:null);if(tot&&Object.keys(tot).length){tgt.deathTot=tot;tgt.deathTotNos=Object.keys(src).sort().join(",");tgt.deathFx=data.deathFx||null}else delete tgt.deathTot}
 function dyRow(dy,roc){if(dy[roc])return dy[roc];const ks=Object.keys(dy).filter(k=>/^\d+$/.test(k)).map(Number);if(!ks.length)return null;const last=Math.max(...ks);return roc>last?dy[last]:null}
 /* 某張保單（同保單號碼一組）在西元年 Y 的身故給付：有國泰逐年明細用國泰值（表後延用最後一年），否則依條款逐年推估 */
+function snapDeathStatus(t){if(!t||!t._dySnap)return;delete t._dySnap;t.deathYearsSt=t.deathYearsSt||{};policyGroups(t.policies||[]).forEach(g=>{const no=String(g.no||"").toUpperCase();if(no&&(t.deathYears||{})[no]&&!t.deathYearsSt[no])t.deathYearsSt[no]=dyStatus(g.items)})}
+function dyStatus(items){return items.map(p=>(p.product||"")+":"+(p.status||"有效")).sort().join("|")}
+/* 已到期子險種的估計保額（用於國泰表 75 歲後扣除） */
+function itemDeathEst(p,key,Y){const v=covNum(p,key,Y);if(v)return v;const n=String(p.product||"");const b=policyBase(p);if(b==null)return 0;const k=isUSD(p)?usdRate():1;
+  if(key==="d_acc"&&/傷害|意外|交通/.test(n))return b*k;if(/定期壽險|壽險附約|定期保險/.test(n))return b*k;return 0}
+/* 某張保單（同保單號碼一組）在西元年 Y 的身故給付：有國泰逐年明細用國泰值；國泰表之後扣掉已到期的子險種；其他依條款逐年推估 */
 function deathAt(c,items,Y,j,key){const no=String((items[0]||{}).policyNo||"").trim().toUpperCase();const dy=no&&(c.deathYears||{})[no];
-  if(dy&&items.some(p=>inForce(p))){const roc=Y-1911;const first=Math.min(...Object.keys(dy).filter(k=>/^\d+$/.test(k)).map(Number));
-    if(roc>=first){if(!dy[roc]&&!items.some(p=>inCover(c,p,Y)))return 0;const r=dyRow(dy,roc);if(r)return (r[j]||0)*(dy.usd?usdRate():1)}}
+  const snap=(c.deathYearsSt||{})[no];const stOK=!snap||snap===dyStatus(items);
+  if(dy&&stOK&&items.some(p=>inForce(p))){const roc=Y-1911;const ks=Object.keys(dy).filter(k=>/^\d+$/.test(k)).map(Number);const first=Math.min(...ks),last=Math.max(...ks);const k2=dy.usd?usdRate():1;
+    if(roc>=first&&roc<=last)return ((dy[roc]||[0,0,0])[j]||0)*k2;
+    if(roc>last){if(!items.some(p=>inCover(c,p,Y)))return 0;const lastY=last+1911;const gone=items.filter(p=>inCover(c,p,lastY)&&!inCover(c,p,Y)).reduce((a,p)=>a+itemDeathEst(p,key,lastY),0);return Math.max(0,((dy[last]||[0,0,0])[j]||0)*k2-gone)}}
   return items.reduce((a,p)=>a+(inCover(c,p,Y)?covNum(p,key,Y):0),0)}
 function covNum(p,key,Y){const t=String(policyCovd(p)[key]||"").trim();if(!t)return 0;let v=0;t.split(/\s*[+＋]\s*/).forEach(x=>{let r=parseRange(x);if(!r){const sh=noteShort(x,p,Y);r=sh.r||(sh.v!=null?{min:sh.v}:null)}if(r)v+=r.min});return v*(isUSD(p)?usdRate():1)}
 function inCover(c,p,Y){if(!inForce(p))return false;const st=pd(p.start);if(!st||Y<st.getFullYear())return false;const e=covEndAge(c,p);if(e==null)return (Y-st.getFullYear()+1)<=num(p.payYears);const a=ageY(c,Y);if(a==null)return true;return a<=e}
@@ -1931,7 +1939,9 @@ function yearlyPremSec(members,sections){const Ys=yrRange(members);
 function deathSec(members,sections){const Ys=yrRange(members);const K=[["d_gen","疾病"],["d_acc","意外"],["d_can","癌症"]];
   const val=(c,ps,Y,k,whole)=>{const j=K.findIndex(x=>x[0]===k);const gs=policyGroups(ps);const roc=Y-1911;
     if(whole&&c.deathTot&&c.deathTot[roc]&&c.deathTotNos){const set=new Set(c.deathTotNos.split(","));const act=new Set(policyGroups((c.policies||[]).filter(inForce)).map(g=>String(g.no||"").toUpperCase()));
-      if([...set].every(n=>act.has(n)))return (c.deathTot[roc][j]||0)+gs.filter(g=>!set.has(String(g.no||"").toUpperCase())).reduce((a,g)=>a+deathAt(c,g.items,Y,j,k),0)}
+      const pg=policyGroups((c.policies||[]).filter(inForce));const stOK=pg.filter(g=>set.has(String(g.no||"").toUpperCase())).every(g=>{const sn=(c.deathYearsSt||{})[String(g.no).toUpperCase()];return !sn||sn===dyStatus(g.items)});
+      if(stOK&&[...set].every(n=>act.has(n))){let fxAdj=0;if(c.deathFx){Object.keys(c.deathYears||{}).forEach(no=>{const dy=c.deathYears[no];if(set.has(no)&&dy.usd&&dy[roc])fxAdj+=(dy[roc][j]||0)*(usdRate()-c.deathFx)})}
+        return (c.deathTot[roc][j]||0)+fxAdj+gs.filter(g=>!set.has(String(g.no||"").toUpperCase())).reduce((a,g)=>a+deathAt(c,g.items,Y,j,k),0)}}
     return gs.reduce((a,g)=>a+deathAt(c,g.items,Y,j,k),0)};
   const DN=`<div class="rnote">＊有匯入國泰健檢的保單採用國泰逐年試算值（試算表後延用最後一年）；其他保單依條款逐年推估（所繳保費型依累計保費計算），並依保障期間判斷；增額型、利變型、投資型保單實際金額可能不同，請以保險公司試算為準。區間型給付以最低金額推估；減額繳清件以原保額列示，實際以繳清後保額為準。疾病／意外／癌症身故擇一給付，不可重複計算。</div>`;
   for(let m=0;m<members.length;m+=4){const ms=members.slice(m,m+4);
@@ -2077,7 +2087,7 @@ function parsePolicyReportPages(pages){
   out.policies.forEach(p=>{let main=false;p.items.forEach(it=>{const rid=/附約|附加條款|豁免/.test(it.product)||/_\)$/.test(it.product);if(!rid&&!main){it.rider=false;main=true}else it.rider=true});
     if(!out.company&&p.company)out.company=p.company});
   out.births=births;out.insured=(out.policies[0]||{}).insured||"";
-  try{const r=parseDeathYearPages(pages);out.deathYears=r.deathYears;out.deathTot=r.tot}catch(e){out.deathYears={};out.deathTot={}}
+  try{const r=parseDeathYearPages(pages);out.deathYears=r.deathYears;out.deathTot=r.tot;out.deathFx=r.fx}catch(e){out.deathYears={};out.deathTot={}}
   return out}
 /* 國泰健檢「身故/完全失能逐年保障明細」解析 → {被保險人:{保單號碼:{民國年:[疾病,意外,癌症]}}}，另回傳 tot 合計欄供驗證 */
 function parseDeathYearPages(pages){const out={},tot={};
@@ -2099,7 +2109,8 @@ function parseDeathYearPages(pages){const out={},tot={};
       cells.forEach(cl=>{const v=amt(cl.s);if(v==null)return;let best=null,bd=1e9;sub.forEach(s=>{const d=Math.abs(s.c-cl.c);if(d<bd){bd=d;best=s}});if(!best||bd>22)return;
         const no=owner[best.ti];let tgt;if(no==="__tot")tgt=(tot[who]=tot[who]||{});else{const W=(out[who]=out[who]||{});tgt=(W[no]=W[no]||{});if(usdNo.has(no))tgt.usd=true}
         (tgt[r.roc]=tgt[r.roc]||[0,0,0])[best.j]=v})})});
-  return {deathYears:out,tot}}
+  let fx=null;try{const all=pages.map(p=>p.map(i=>i.s).join("")).join("");const m=all.match(/美元\s*[(（]?\s*USD\s*[)）]?\s*([\d.]+)\s*新臺幣/);if(m)fx=parseFloat(m[1])}catch(e){}
+  return {deathYears:out,tot,fx}}
 async function pdfTextPages(file){const lib=await loadPdfJs();const doc=await lib.getDocument({data:await file.arrayBuffer()}).promise;const pages=[];
   for(let i=1;i<=doc.numPages;i++){const pg=await doc.getPage(i);const tc=await pg.getTextContent();pages.push(tc.items.map(it=>({s:it.str,x:it.transform[4],y:it.transform[5],w:it.width})))}return pages}
 async function tryTextParse(files){if(!files.length||files.some(x=>!x.pdf))return null;let pages=[];
@@ -2208,6 +2219,7 @@ function openScan(){
         if(syncMode){const before=tgt.policies.length;tgt.policies=tgt.policies.filter(p=>used.has(p.id)||!fileNos.has(String(p.policyNo||"").trim()));rm+=before-tgt.policies.length}
         if(g.cov){tgt.covDetail=tgt.covDetail||{};Object.keys(g.cov).forEach(k=>{const v=String(g.cov[k]||"").trim();if(v&&COVD_KEYS.includes(k)){tgt.covDetail[k]=v;cd++}})}
       }
+      for(const t of touched.values())snapDeathStatus(t);
       for(const [id,t] of touched){if(id!==M.c.id)await saveClient(t)}
       await commitM();close();M.tab=M.c.family&&touched.size>1?"fam":"pol";drawModal();
       toast(`已匯入 ${added} 筆${upd?`、更新 ${upd} 筆`:""}${rm?`、移除重複／錯置 ${rm} 筆`:""}${cd?`、保障明細 ${cd} 項`:""}｜${[...new Set(names)].join("、")}`);
@@ -2246,7 +2258,7 @@ async function bulkImportOne(file,stat){
       else{const x=Object.assign({id:"p"+uid()},np);tgt.policies.push(x);used.add(x.id);stat.add++}});
     tgt.policies=tgt.policies.filter(p=>used.has(p.id)||!fileNos.has(String(p.policyNo||"").trim()));
     if(g.cov){tgt.covDetail=tgt.covDetail||{};Object.keys(g.cov).forEach(k=>{const v=String(g.cov[k]||"").trim();if(v&&COVD_KEYS.includes(k))tgt.covDetail[k]=v})}}
-  for(const c of touched.values())await saveClient(c);
+  for(const c of touched.values()){snapDeathStatus(c);await saveClient(c)}
   return {fam,members:[...touched.keys()],n:flat.length}}
 async function runBulkPdf(list,onp){const files=await expandBulkFiles(list);const stat={add:0,upd:0,newC:0,ok:0,fail:[]};const log=[];
   for(let i=0;i<files.length;i++){const f=files[i];onp&&onp(i,files.length,f.name);try{const r=await bulkImportOne(f,stat);stat.ok++;log.push("✓ "+r.fam+"："+r.members.join("、")+"（"+r.n+" 項）")}catch(e){stat.fail.push(f.name);log.push("✗ "+f.name+"："+(e.message||e))}}
