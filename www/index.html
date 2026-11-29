@@ -203,6 +203,7 @@ input.inp:focus,select.inp:focus,textarea.inp:focus{outline:2px solid #bcd3ee;bo
 .ryr thead th{background:#e4f2f4;color:#0b6370;font-weight:700;white-space:normal}.ryr .rnum{text-align:right}.ryr .ra{color:#666}
 .ryr tbody tr:nth-child(5n) td{border-bottom:1.5px solid #6fb3bd}
 .ryr .rpoln{font-size:10.5px;font-weight:700;white-space:normal;line-height:1.2}.ryr small{font-weight:400;color:#555;font-size:9px}
+.ryr td.rnum{text-overflow:clip;letter-spacing:-.2px}
 .rper{width:100%;border-collapse:collapse;table-layout:fixed;font-size:10.5px;margin-bottom:8px}
 .rper th,.rper td{border:1px solid #c8e3e7;padding:3px 4px;text-align:center}.rper td.rl{text-align:left}
 .rper thead tr+tr th{background:#f3f9fa;color:#0b6370;font-weight:600}
@@ -1944,14 +1945,14 @@ function deathSec(members,sections){const Ys=yrRange(members);const K=[["d_gen",
         return (c.deathTot[roc][j]||0)+fxAdj+gs.filter(g=>!set.has(String(g.no||"").toUpperCase())).reduce((a,g)=>a+deathAt(c,g.items,Y,j,k),0)}}
     return gs.reduce((a,g)=>a+deathAt(c,g.items,Y,j,k),0)};
   const DN=`<div class="rnote">＊有匯入國泰健檢的保單採用國泰逐年試算值（試算表後延用最後一年）；其他保單依條款逐年推估（所繳保費型依累計保費計算），並依保障期間判斷；增額型、利變型、投資型保單實際金額可能不同，請以保險公司試算為準。區間型給付以最低金額推估；減額繳清件以原保額列示，實際以繳清後保額為準。疾病／意外／癌症身故擇一給付，不可重複計算。</div>`;
-  for(let m=0;m<members.length;m+=4){const ms=members.slice(m,m+4);
+  for(let m=0;m<members.length;m+=2){const ms=members.slice(m,m+2);
     chunkRows(Ys,32).forEach((rows,ci)=>{const t=`<table class="ryr"><thead><tr><th rowspan="2">民國</th>${ms.map(c=>`<th colspan="4">${esc(c.name)}</th>`).join("")}</tr><tr>${ms.map(()=>`<th>年齡</th>${K.map(k=>`<th>${k[1]}</th>`).join("")}`).join("")}</tr></thead><tbody>${rows.map(Y=>`<tr><td>${Y-1911}</td>${ms.map(c=>{const ps=c.policies||[];const a=ageY(c,Y);return `<td class="ra">${a!=null?a:""}</td>${K.map(k=>`<td class="rnum">${wanS(val(c,ps,Y,k[0],true))}</td>`).join("")}`}).join("")}</tr>`).join("")}</tbody></table>`;
       sections.push({title:"身故／完全失能保障總覽",sub:ci?"（續）":"",blocks:[t,DN]})})}
   members.forEach(c=>{const gs=policyGroups(c.policies||[]).filter(g=>g.items.some(p=>inForce(p))&&(((c.deathYears||{})[String(g.no||"").toUpperCase()])||g.items.some(p=>inForce(p)&&K.some(k=>covNum(p,k[0])))));if(!gs.length)return;
-    for(let i=0;i<gs.length;i+=4){const cs=gs.slice(i,i+4);
+    for(let i=0;i<gs.length;i+=3){const cs=gs.slice(i,i+3);
       chunkRows(Ys,32).forEach((rows,ci)=>{const head=g=>{const mn=g.items.find(x=>!x.rider)||g.items[0];return `<div class="rpolh">${coBadge(polCo(mn),14)}<small>${esc(g.no||"")}</small></div><div class="rpoln">${esc(stripCode(mn.product||""))}</div>`};
         const t=`<table class="ryr"><thead><tr><th rowspan="2">民國</th><th rowspan="2">年齡</th>${cs.map(g=>`<th colspan="3" class="rname">${head(g)}</th>`).join("")}</tr><tr>${cs.map(()=>K.map(k=>`<th>${k[1]}</th>`).join("")).join("")}</tr></thead><tbody>${rows.map(Y=>`<tr><td>${Y-1911}</td><td class="ra">${(a=>a!=null?a:"")(ageY(c,Y))}</td>${cs.map(g=>K.map(k=>`<td class="rnum">${wanS(val(c,g.items,Y,k[0]))}</td>`).join("")).join("")}</tr>`).join("")}</tbody></table>`;
-        sections.push({title:`${esc(c.name)} 的身故／完全失能逐年保障明細`,sub:(gs.length>4?`第 ${i/4+1} 組`:"")+(ci?"（續）":""),blocks:[t,DN]})})}})}
+        sections.push({title:`${esc(c.name)} 的身故／完全失能逐年保障明細`,sub:(gs.length>3?`第 ${i/3+1} 組`:"")+(ci?"（續）":""),blocks:[t,DN]})})}})}
 function medPeriodSec(members,sections){const G=["意外醫療","疾病醫療","手術醫療","實支實付","重疾給付","癌症醫療","長照給付"];
   members.forEach(c=>{const blocks=[];
     G.forEach(gn=>{const g=COVD.find(x=>x[0]===gn);if(!g)return;g[1].forEach(([k,lab])=>{const rows=[];
