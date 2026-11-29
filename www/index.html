@@ -1555,10 +1555,10 @@ function covFromPolicies(c,k){const vals=[];(c.policies||[]).filter(active).forE
   return ok?fmtRange({min:mn,max:mx}):vals.map(v=>v.t).join(" + ")}
 function covPartsPs(ps,k){const raw=[];ps.filter(active).forEach(p=>{const t=String(policyCovd(p)[k]||"").trim();if(t)raw.push({t,usd:isUSD(p),src:stripCode(p.product||""),p})});return mergeParts(raw)}
 /* 條件型給付文字 → 依條款換成數字或短文字（報表直接顯示，不再用「註」） */
-function paidPrem(p){const st=pd(p.start);if(!st)return 0;const ann=annualRaw(p);if(!ann)return fq(p)===0?num(p.premium):0;const t=today();let y=t.getFullYear()-st.getFullYear()+(new Date(t.getFullYear(),st.getMonth(),st.getDate())<=t?1:0);const py=num(p.payYears);y=Math.min(y,py>1?py:20);return Math.max(y,0)*ann}
-function noteShort(t,p){t=String(t||"").replace(/\s+/g,"").trim();if(!t)return {t:""};
+function paidPrem(p,Y){const st=pd(p.start);if(!st)return 0;const ann=annualRaw(p);if(!ann)return fq(p)===0?num(p.premium):0;const t=today();let y=Y?Y-st.getFullYear()+1:t.getFullYear()-st.getFullYear()+(new Date(t.getFullYear(),st.getMonth(),st.getDate())<=t?1:0);const py=num(p.payYears);y=Math.min(y,py>1?py:20);return Math.max(y,0)*ann}
+function noteShort(t,p,Y){t=String(t||"").replace(/\s+/g,"").trim();if(!t)return {t:""};
   const NOADD=/自負額|超過|不予|扣除|以下|未滿|低於|門檻|免賠/;
-  if(/(已繳|所繳|實繳|總繳)保(險)?費/.test(t)&&p){const m=t.match(/([\d.]+)\s*倍/);const pc=t.match(/([\d.]+)\s*[%％]/);const k=m?parseFloat(m[1]):(pc?parseFloat(pc[1])/100:1);const v=Math.round(paidPrem(p)*k);if(v)return {v}}
+  if(/(已繳|所繳|實繳|總繳)保(險)?費/.test(t)&&p){const m=t.match(/([\d.]+)\s*倍/);const pc=t.match(/([\d.]+)\s*[%％]/);const k=m?parseFloat(m[1]):(pc?parseFloat(pc[1])/100:1);const v=Math.round(paidPrem(p,Y)*k);if(v)return {v}}
   if(p&&/保(險)?(金)?額/.test(t)&&!NOADD.test(t)){const base=policyBase(p);const pr=[...t.matchAll(/([\d.]+)\s*[%％]/g)].map(m=>parseFloat(m[1])/100);const mu=t.match(/保(險)?(金)?額[^\d]{0,4}([\d.]+)\s*倍/)||t.match(/([\d.]+)\s*倍[^\d]{0,3}(?:基本)?保(?:險)?(?:金)?額/);const mk=mu?parseFloat(mu[3]||mu[1]):null;
     const ok=base!=null&&base>0&&(isUSD(p)||base>=10000);
     if(ok){if(pr.length>=2&&/[~～至]/.test(t))return {r:{min:base*Math.min(...pr),max:base*Math.max(...pr)}};if(pr.length===1)return {v:base*pr[0]};if(mk)return {v:base*mk}}}
@@ -1900,7 +1900,17 @@ function premInYear(c,p,grp,Y){if(!active(p))return 0;const st=pd(p.start);if(!s
   if(!f)return k===1?num(p.premium):0;const ann=annualRaw(p);if(!ann)return 0;const py=num(p.payYears);const n=String(p.product||"");
   if(/豁免/.test(n)&&py<=1){const main=(grp||[]).find(x=>!x.rider);const mpy=main?num(main.payYears):0;const mst=main?pd(main.start):null;if(mpy>1&&mst)return (Y-mst.getFullYear()+1)<=mpy?ann:0;return k<=20?ann:0}
   if(py>1)return k<=py?ann:0;const a=ageY(c,Y);const e=covEndAge(c,p);if(a==null||e==null)return k<=30?ann:0;return a<=e?ann:0}
-function covNum(p,key){const t=String(policyCovd(p)[key]||"").trim();if(!t)return 0;let v=0;t.split(/\s*[+＋]\s*/).forEach(x=>{const r=parseRange(x);if(r)v+=r.min});return v*(isUSD(p)?usdRate():1)}
+/* 匯入國泰健檢的逐年身故明細：存在客戶上，以保單號碼為 key */
+function applyDeathYears(tgt,data,name,nGroups){const dy=data&&data.deathYears||{};let src=dy[name];const ks=Object.keys(dy);if(!src&&ks.length===1&&nGroups===1)src=dy[ks[0]];if(!src||!Object.keys(src).length)return;
+  tgt.deathYears=Object.assign({},tgt.deathYears||{},src);tgt.deathYearsAt=ds(today());
+  const tot=(data.deathTot||{})[name]||(ks.length===1?(data.deathTot||{})[ks[0]]:null);if(tot&&Object.keys(tot).length){tgt.deathTot=tot;tgt.deathTotNos=Object.keys(src).sort().join(",")}else delete tgt.deathTot}
+function dyRow(dy,roc){if(dy[roc])return dy[roc];const ks=Object.keys(dy).filter(k=>/^\d+$/.test(k)).map(Number);if(!ks.length)return null;const last=Math.max(...ks);return roc>last?dy[last]:null}
+/* 某張保單（同保單號碼一組）在西元年 Y 的身故給付：有國泰逐年明細用國泰值（表後延用最後一年），否則依條款逐年推估 */
+function deathAt(c,items,Y,j,key){const no=String((items[0]||{}).policyNo||"").trim().toUpperCase();const dy=no&&(c.deathYears||{})[no];
+  if(dy&&items.some(p=>inForce(p))){const roc=Y-1911;const first=Math.min(...Object.keys(dy).filter(k=>/^\d+$/.test(k)).map(Number));
+    if(roc>=first){if(!dy[roc]&&!items.some(p=>inCover(c,p,Y)))return 0;const r=dyRow(dy,roc);if(r)return (r[j]||0)*(dy.usd?usdRate():1)}}
+  return items.reduce((a,p)=>a+(inCover(c,p,Y)?covNum(p,key,Y):0),0)}
+function covNum(p,key,Y){const t=String(policyCovd(p)[key]||"").trim();if(!t)return 0;let v=0;t.split(/\s*[+＋]\s*/).forEach(x=>{let r=parseRange(x);if(!r){const sh=noteShort(x,p,Y);r=sh.r||(sh.v!=null?{min:sh.v}:null)}if(r)v+=r.min});return v*(isUSD(p)?usdRate():1)}
 function inCover(c,p,Y){if(!inForce(p))return false;const st=pd(p.start);if(!st||Y<st.getFullYear())return false;const e=covEndAge(c,p);if(e==null)return (Y-st.getFullYear()+1)<=num(p.payYears);const a=ageY(c,Y);if(a==null)return true;return a<=e}
 function yrRange(members){const y0=today().getFullYear();let minAge=200;members.forEach(c=>{const a=age(c.birthday);if(a!==""&&a<minAge)minAge=a});if(minAge===200)minAge=40;const n=Math.max(30,Math.min(100-minAge,70)+1);return Array.from({length:n},(_,i)=>y0+i)}
 function chunkRows(rows,per){const o=[];for(let i=0;i<rows.length;i+=per)o.push(rows.slice(i,i+per));return o.length?o:[[]]}
@@ -1919,12 +1929,15 @@ function yearlyPremSec(members,sections){const Ys=yrRange(members);
         const t=`<table class="ryr"><thead><tr><th>民國</th><th>年齡</th>${cs.map(g=>`<th class="rname">${head(g)}</th>`).join("")}</tr></thead><tbody>${rows.map(Y=>`<tr><td>${Y-1911}</td><td class="ra">${(a=>a!=null?a:"")(ageY(c,Y))}</td>${cs.map(g=>{const usd=g.items.some(isUSD);const v=g.items.reduce((a,p)=>a+premInYear(c,p,g.items,Y),0);return `<td class="rnum">${v?fmt(Math.round(v))+(usd?" 美元":""):""}</td>`}).join("")}</tr>`).join("")}</tbody></table>`;
         sections.push({title:`${esc(c.name)} 的逐年保費預估表明細`,sub:(gs.length>6?`第 ${i/6+1} 組`:"")+(ci?"（續）":""),blocks:[t,YR_NOTE]})})}})}
 function deathSec(members,sections){const Ys=yrRange(members);const K=[["d_gen","疾病"],["d_acc","意外"],["d_can","癌症"]];
-  const val=(c,ps,Y,k)=>ps.reduce((a,p)=>a+(inCover(c,p,Y)?covNum(p,k):0),0);
-  const DN=`<div class="rnote">＊以目前保額推估，並依各保單保障期間計算；增額型、利變型、投資型保單實際金額可能不同，請以保險公司試算為準。區間型給付以最低金額推估；減額繳清件以原保額列示，實際以繳清後保額為準。疾病／意外／癌症身故擇一給付，不可重複計算。</div>`;
+  const val=(c,ps,Y,k,whole)=>{const j=K.findIndex(x=>x[0]===k);const gs=policyGroups(ps);const roc=Y-1911;
+    if(whole&&c.deathTot&&c.deathTot[roc]&&c.deathTotNos){const set=new Set(c.deathTotNos.split(","));const act=new Set(policyGroups((c.policies||[]).filter(inForce)).map(g=>String(g.no||"").toUpperCase()));
+      if([...set].every(n=>act.has(n)))return (c.deathTot[roc][j]||0)+gs.filter(g=>!set.has(String(g.no||"").toUpperCase())).reduce((a,g)=>a+deathAt(c,g.items,Y,j,k),0)}
+    return gs.reduce((a,g)=>a+deathAt(c,g.items,Y,j,k),0)};
+  const DN=`<div class="rnote">＊有匯入國泰健檢的保單採用國泰逐年試算值（試算表後延用最後一年）；其他保單依條款逐年推估（所繳保費型依累計保費計算），並依保障期間判斷；增額型、利變型、投資型保單實際金額可能不同，請以保險公司試算為準。區間型給付以最低金額推估；減額繳清件以原保額列示，實際以繳清後保額為準。疾病／意外／癌症身故擇一給付，不可重複計算。</div>`;
   for(let m=0;m<members.length;m+=4){const ms=members.slice(m,m+4);
-    chunkRows(Ys,32).forEach((rows,ci)=>{const t=`<table class="ryr"><thead><tr><th rowspan="2">民國</th>${ms.map(c=>`<th colspan="4">${esc(c.name)}</th>`).join("")}</tr><tr>${ms.map(()=>`<th>年齡</th>${K.map(k=>`<th>${k[1]}</th>`).join("")}`).join("")}</tr></thead><tbody>${rows.map(Y=>`<tr><td>${Y-1911}</td>${ms.map(c=>{const ps=c.policies||[];const a=ageY(c,Y);return `<td class="ra">${a!=null?a:""}</td>${K.map(k=>`<td class="rnum">${wanS(val(c,ps,Y,k[0]))}</td>`).join("")}`}).join("")}</tr>`).join("")}</tbody></table>`;
+    chunkRows(Ys,32).forEach((rows,ci)=>{const t=`<table class="ryr"><thead><tr><th rowspan="2">民國</th>${ms.map(c=>`<th colspan="4">${esc(c.name)}</th>`).join("")}</tr><tr>${ms.map(()=>`<th>年齡</th>${K.map(k=>`<th>${k[1]}</th>`).join("")}`).join("")}</tr></thead><tbody>${rows.map(Y=>`<tr><td>${Y-1911}</td>${ms.map(c=>{const ps=c.policies||[];const a=ageY(c,Y);return `<td class="ra">${a!=null?a:""}</td>${K.map(k=>`<td class="rnum">${wanS(val(c,ps,Y,k[0],true))}</td>`).join("")}`}).join("")}</tr>`).join("")}</tbody></table>`;
       sections.push({title:"身故／完全失能保障總覽",sub:ci?"（續）":"",blocks:[t,DN]})})}
-  members.forEach(c=>{const gs=policyGroups(c.policies||[]).filter(g=>g.items.some(p=>inForce(p)&&K.some(k=>covNum(p,k[0]))));if(!gs.length)return;
+  members.forEach(c=>{const gs=policyGroups(c.policies||[]).filter(g=>g.items.some(p=>inForce(p))&&(((c.deathYears||{})[String(g.no||"").toUpperCase()])||g.items.some(p=>inForce(p)&&K.some(k=>covNum(p,k[0])))));if(!gs.length)return;
     for(let i=0;i<gs.length;i+=4){const cs=gs.slice(i,i+4);
       chunkRows(Ys,32).forEach((rows,ci)=>{const head=g=>{const mn=g.items.find(x=>!x.rider)||g.items[0];return `<div class="rpolh">${coBadge(polCo(mn),14)}<small>${esc(g.no||"")}</small></div><div class="rpoln">${esc(stripCode(mn.product||""))}</div>`};
         const t=`<table class="ryr"><thead><tr><th rowspan="2">民國</th><th rowspan="2">年齡</th>${cs.map(g=>`<th colspan="3" class="rname">${head(g)}</th>`).join("")}</tr><tr>${cs.map(()=>K.map(k=>`<th>${k[1]}</th>`).join("")).join("")}</tr></thead><tbody>${rows.map(Y=>`<tr><td>${Y-1911}</td><td class="ra">${(a=>a!=null?a:"")(ageY(c,Y))}</td>${cs.map(g=>K.map(k=>`<td class="rnum">${wanS(val(c,g.items,Y,k[0]))}</td>`).join("")).join("")}</tr>`).join("")}</tbody></table>`;
@@ -2064,7 +2077,29 @@ function parsePolicyReportPages(pages){
   out.policies.forEach(p=>{let main=false;p.items.forEach(it=>{const rid=/附約|附加條款|豁免/.test(it.product)||/_\)$/.test(it.product);if(!rid&&!main){it.rider=false;main=true}else it.rider=true});
     if(!out.company&&p.company)out.company=p.company});
   out.births=births;out.insured=(out.policies[0]||{}).insured||"";
+  try{const r=parseDeathYearPages(pages);out.deathYears=r.deathYears;out.deathTot=r.tot}catch(e){out.deathYears={};out.deathTot={}}
   return out}
+/* 國泰健檢「身故/完全失能逐年保障明細」解析 → {被保險人:{保單號碼:{民國年:[疾病,意外,癌症]}}}，另回傳 tot 合計欄供驗證 */
+function parseDeathYearPages(pages){const out={},tot={};
+  const amt=s=>{s=String(s).replace(/,/g,"");const m=s.match(/^([\d.]+)(萬|元|美元)?$/);if(!m)return null;const n=parseFloat(m[1]);return m[2]==="萬"?n*10000:n};
+  pages.forEach(raw=>{const its=[];raw.forEach(i=>{const s=String(i.s||"");if(!s.trim())return;const w=i.w||0,L=s.length||1;let off=0;s.split(/(\s+)/).forEach(t=>{if(t.trim()){const x=i.x+w*off/L,tw=w*t.length/L;its.push({s:t.trim(),x,y:i.y,c:x+tw/2})}off+=t.length})});
+    const title=its.find(i=>/的身故\/完全失能逐年保障明細/.test(i.s));if(!title)return;
+    let who=(title.s.match(/^(\S+?)\s*的身故/)||[])[1];if(!who){const nm=its.filter(i=>Math.abs(i.y-title.y)<6&&i.x<title.x).sort((a,b)=>b.x-a.x)[0];who=nm?nm.s:""}
+    const noLbl=its.find(i=>i.s==="保單號碼");if(!noLbl)return;
+    const nos=its.filter(i=>Math.abs(i.y-noLbl.y)<4&&/^[A-Za-z0-9]{6,}$/.test(i.s)).sort((a,b)=>a.x-b.x).map(i=>({no:i.s.replace(/l/g,"I").toUpperCase(),c:i.c}));
+    const hd=its.filter(i=>/^(疾病|意外|癌症)$/.test(i.s));if(!hd.length)return;const hy=hd[0].y;
+    const cols=hd.filter(i=>Math.abs(i.y-hy)<4).sort((a,b)=>a.x-b.x);
+    const trip=[];for(let k=0;k+2<cols.length;k+=3)trip.push(cols.slice(k,k+3));
+    /* 每組三欄對應保單：依保單號碼中心最近；沒有對應的那組（合計）放 tot */
+    const owner=trip.map(t=>{const mc=(t[0].c+t[2].c)/2;let best=null,bd=1e9;nos.forEach(n=>{const d=Math.abs(n.c-mc);if(d<bd){bd=d;best=n}});return best&&bd<45?best.no:"__tot"});
+    const sumLbl=its.find(i=>i.s==="保額"&&i.x<60);const usdNo=new Set();if(sumLbl)its.filter(i=>Math.abs(i.y-sumLbl.y)<4&&/美元/.test(i.s)).forEach(u=>{let best=null,bd=1e9;nos.forEach(n=>{const d=Math.abs(n.c-u.c);if(d<bd){bd=d;best=n}});if(best)usdNo.add(best.no)});
+    const sub=[];trip.forEach((t,ti)=>t.forEach((h,j)=>sub.push({c:h.c,ti,j})));
+    const rowsY=its.filter(i=>/^1\d{2}$/.test(i.s)&&i.x<50).map(i=>({y:i.y,roc:+i.s}));
+    rowsY.forEach(r=>{const cells=its.filter(i=>Math.abs(i.y-r.y)<3&&i.x>80);
+      cells.forEach(cl=>{const v=amt(cl.s);if(v==null)return;let best=null,bd=1e9;sub.forEach(s=>{const d=Math.abs(s.c-cl.c);if(d<bd){bd=d;best=s}});if(!best||bd>22)return;
+        const no=owner[best.ti];let tgt;if(no==="__tot")tgt=(tot[who]=tot[who]||{});else{const W=(out[who]=out[who]||{});tgt=(W[no]=W[no]||{});if(usdNo.has(no))tgt.usd=true}
+        (tgt[r.roc]=tgt[r.roc]||[0,0,0])[best.j]=v})})});
+  return {deathYears:out,tot}}
 async function pdfTextPages(file){const lib=await loadPdfJs();const doc=await lib.getDocument({data:await file.arrayBuffer()}).promise;const pages=[];
   for(let i=1;i<=doc.numPages;i++){const pg=await doc.getPage(i);const tc=await pg.getTextContent();pages.push(tc.items.map(it=>({s:it.str,x:it.transform[4],y:it.transform[5],w:it.width})))}return pages}
 async function tryTextParse(files){if(!files.length||files.some(x=>!x.pdf))return null;let pages=[];
@@ -2158,6 +2193,7 @@ function openScan(){
         else tgt=g.target===M.c.id?M.c:(touched.get(g.target)||clone(cById(g.target)));
         if(!tgt)continue;touched.set(tgt.id,tgt);tgt.policies=tgt.policies||[];names.push(tgt.name);
         if(!tgt.birthday&&data.births&&data.births[g.name])tgt.birthday=data.births[g.name];
+        applyDeathYears(tgt,data,g.name,groups.length);
         const used=new Set();const fileNos=new Set(g.items.filter(it=>on.has(it._i)&&it.policyNo).map(it=>it.policyNo));
         g.items.filter(it=>on.has(it._i)).forEach(it=>{const cov={};Object.keys(it.cov||{}).forEach(k=>{if(COV.some(x=>x.k===k)&&num(it.cov[k])>0)cov[k]=num(it.cov[k])});
         const np={company:it.company||data.company||"",product:it.product||"",type:PTYPES.includes(it.type)?it.type:"其他",policyNo:it.policyNo,holder:it.holder,payMethod:it.payMethod,rider:!!it.rider,target:it.target||"本人",start:/^\d{4}-\d{2}-\d{2}$/.test(it.start||"")?it.start:"",payYears:num(it.payYears)||"",freq:it.freq,premium:it.premium===""||it.premium==null?"":num(it.premium),sumText:it.sumText||"",beneficiary:it.beneficiary||"",status:"有效",cov,note:"",currency:it.currency==="USD"?"USD":"TWD",listPremium:it.listPremium===""||it.listPremium==null?"":num(it.listPremium),covd:(()=>{const o={};Object.keys(it.covd||{}).forEach(k=>{const v=String(it.covd[k]||"").trim();if(v&&COVD_KEYS.includes(k))o[k]=v});return o})()};
@@ -2203,7 +2239,7 @@ async function bulkImportOne(file,stat){
     if(c)c=clone(c);else{c={id:uid(),type:"client",name:n,relation:n===head?"戶長":"其他",stage:"已成交",tags:[],policies:[],logs:[],services:[]};stat.newC++}
     if(!c.family)c.family=fam;if(n===head&&!c.relation)c.relation="戶長";c.policies=c.policies||[];touched.set(n,c);return c};
   get(head);
-  for(const n of Object.keys(groups)){const g=groups[n];const tgt=get(n||head);if(!tgt.birthday&&data.births&&data.births[n])tgt.birthday=data.births[n];
+  for(const n of Object.keys(groups)){const g=groups[n];const tgt=get(n||head);if(!tgt.birthday&&data.births&&data.births[n])tgt.birthday=data.births[n];applyDeathYears(tgt,data,n,Object.keys(groups).length);
     const used=new Set();const fileNos=new Set(g.items.filter(it=>it.policyNo).map(it=>it.policyNo));
     g.items.forEach(it=>{const np=bulkNp(it,data);const k=polKey(np);const same=tgt.policies.filter(p=>!used.has(p.id)&&polKey(p)===k);
       if(same.length){const ex=same[0];const keep={cov:Object.keys(np.cov).length?np.cov:ex.cov,covd:Object.keys(np.covd).length?np.covd:ex.covd,note:np.note||ex.note,type:ex.type&&ex.type!=="其他"?ex.type:np.type};Object.assign(ex,np,keep);used.add(ex.id);stat.upd++;const dup=new Set(same.slice(1).map(p=>p.id));if(dup.size)tgt.policies=tgt.policies.filter(p=>!dup.has(p.id))}
