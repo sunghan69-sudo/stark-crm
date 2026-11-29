@@ -1823,9 +1823,9 @@ function moneyCur(n,usd){return n||n===0?fmt(n)+(usd?"美元":""):""}
 function monthPlan(items){const m=Array(12).fill(0);const t=today();
   items.filter(active).forEach(p=>{const f=fq(p);const st=pd(p.start);if(!f||!st||!num(p.premium))return;const end=paidUpDate(p);if(end&&end<t)return;
     for(let i=0;i<12;i++){if(((i-st.getMonth())%f+12)%f===0)m[i]+=num(p.premium)}});return m}
-function rptFoot(no){const p=S.profile;return `<div class="rf"><div class="rdis">本報告依客戶提供之保單資料整理，僅供保障規劃參考；實際給付、費率與權益請以各保險公司保單條款及契約內容為準。外幣保單以原幣別列示。</div>
+function rptFoot(no){const p=S.profile;return `<div class="rf"><div class="rdis">本報告由 STARK 系統依客戶提供之各保險公司保單資料整理，非保險公司官方文件，僅供保障規劃參考；實際給付、費率與權益請以各保險公司保單條款及契約內容為準。外幣保單以原幣別列示。</div>
   <div class="rfb"><span class="rno">${no}</span><span class="rbrand"><span class="rlogo">STARK</span><span>顧問 ${esc(p.agent||"")}<br><b>${esc(p.phone||"")}</b></span></span></div></div>`}
-function rptHead(title,sub){return `<div class="rh"><span class="ric"></span><span class="rt">${title}</span>${sub?`<span class="rsub">${sub}</span>`:""}<span class="rbox">家庭保單健檢規劃書　第 <b class="pgn"></b> 頁/共 <b class="pgt"></b> 頁</span></div>`}
+function rptHead(title,sub){return `<div class="rh"><span class="ric"></span><span class="rt">${title}</span>${sub?`<span class="rsub">${sub}</span>`:""}<span class="rbox">STARK 家庭保單健檢報告　第 <b class="pgn"></b> 頁/共 <b class="pgt"></b> 頁</span></div>`}
 function buildReport(members,opt){opt=opt||{};const SEC=opt.sec||[1,2,4];
   const no="S"+ds(today()).replace(/-/g,"")+String(new Date().getHours()).padStart(2,"0")+String(new Date().getMinutes()).padStart(2,"0");
   const sections=[];
@@ -1987,13 +1987,13 @@ function medRowsHtml(c){const act=new Set(policyGroups((c.policies||[]).filter(i
     blocks.push(`<table class="rper"><thead><tr><th colspan="6" class="rpg"><span>${esc(cat)}</span>${esc(item)}</th></tr><tr><th>公司</th><th>保單號碼</th><th>險種</th><th>繳費年期</th><th>給付金額</th><th>保障期間</th></tr></thead><tbody>${rs.map(r=>`<tr><td>${coBadge(r.co||"國泰人壽",14)} ${esc(r.co||"")}</td><td>${esc(r.no)}</td><td class="rl">${esc(r.prod)}</td><td>${esc(r.py)}</td><td class="rnum">${r.amt.map(a=>`<div>${esc(rd(a))}</div>`).join("")}</td><td>${r.per.map(p=>`<div>${esc(p)}</div>`).join("")}</td></tr>`).join("")}</tbody></table>`)});
   return blocks}
 function medPeriodSec(members,sections){const G=["意外醫療","疾病醫療","手術醫療","實支實付","重疾給付","癌症醫療","長照給付"];
-  members.forEach(c=>{const mrb=medRowsHtml(c);if(mrb){mrb.push(`<div class="rnote">＊依國泰健檢書基本醫療保障期間表；實際給付以條款為準。</div>`);sections.push({title:`${esc(c.name)} 的基本醫療保障期間表`,sub:"",blocks:mrb});return}const blocks=[];
+  members.forEach(c=>{const mrb=medRowsHtml(c)||[];const cc=new Set(Object.keys(c.cathayCov||{}));const skip=mrb.length?(p=>cc.has(String(p.policyNo||"").trim().toUpperCase())):(()=>false);const blocks=mrb.slice();
     G.forEach(gn=>{const g=COVD.find(x=>x[0]===gn);if(!g)return;g[1].forEach(([k,lab])=>{const rows=[];
-      (c.policies||[]).filter(inForce).forEach(p=>{const v=String(policyCovd(p)[k]||"").trim();if(!v)return;const grp=(c.policies||[]).filter(x=>(x.policyNo||"")===(p.policyNo||""));
+      (c.policies||[]).filter(inForce).filter(p=>!skip(p)).forEach(p=>{const v=String(policyCovd(p)[k]||"").trim();if(!v)return;const grp=(c.policies||[]).filter(x=>(x.policyNo||"")===(p.policyNo||""));
         const py=num(p.payYears)>1?num(p.payYears)+"年":(/豁免/.test(p.product||"")?"--":"01年");rows.push(`<tr><td>${coBadge(polCo(p),14)} ${esc(polCo(p).replace(/人壽|產險/,""))}</td><td>${esc(p.policyNo||"")}</td><td class="rl">${esc(stripCode(p.product||""))}</td><td>${py}</td><td class="rnum">${esc(v)}${isUSD(p)?" (美元)":""}</td><td>${esc(covPeriodText(c,p))}${num(p.coverTo)?"":"<small>*</small>"}${p.status==="繳清"?"<small>（繳清）</small>":""}</td></tr>`)});
       if(rows.length)blocks.push(`<table class="rper"><thead><tr><th colspan="6" class="rpg"><span>${gn}</span>${esc(lab)}</th></tr><tr><th>公司</th><th>保單號碼</th><th>險種</th><th>繳費年期</th><th>給付金額</th><th>保障期間</th></tr></thead><tbody>${rows.join("")}</tbody></table>`)})});
     if(!blocks.length)blocks.push('<div class="empty">尚無醫療保障資料</div>');
-    blocks.push(`<div class="rnote">＊保障期間標「*」者為系統依商品名稱推估（名稱有「至XX歲」依名稱；終身→110 歲、一年一續附約→75 歲、定期型→投保年齡＋年期），可在保單「保障至（歲）」修正。給付金額依商品庫或保單明細，實際以條款為準。</div>`);
+    if(mrb.length)blocks.push(`<div class="rnote">＊國泰保單依國泰健檢書基本醫療保障期間表；其他公司保單依條款推估。</div>`);blocks.push(`<div class="rnote">＊保障期間標「*」者為系統依商品名稱推估（名稱有「至XX歲」依名稱；終身→110 歲、一年一續附約→75 歲、定期型→投保年齡＋年期），可在保單「保障至（歲）」修正。給付金額依商品庫或保單明細，實際以條款為準。</div>`);
     sections.push({title:`${esc(c.name)} 的基本醫療保障期間表`,sub:"",blocks})})}
 /* ========== 報表封面 ========== */
 function coverHtml(members,style,no){const P=S.profile||{};const fam=members.length>1;const c0=members[0];
