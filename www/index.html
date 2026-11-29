@@ -1555,15 +1555,19 @@ function covFromPolicies(c,k){const vals=[];(c.policies||[]).filter(active).forE
   return ok?fmtRange({min:mn,max:mx}):vals.map(v=>v.t).join(" + ")}
 function covPartsPs(ps,k){const raw=[];ps.filter(active).forEach(p=>{const t=String(policyCovd(p)[k]||"").trim();if(t)raw.push({t,usd:isUSD(p),src:stripCode(p.product||""),p})});return mergeParts(raw)}
 /* 條件型給付文字 → 依條款換成數字或短文字（報表直接顯示，不再用「註」） */
-function paidPrem(p){const st=pd(p.start);if(!st)return 0;const ann=annualRaw(p);if(!ann)return fq(p)===0?num(p.premium):0;const t=today();let y=t.getFullYear()-st.getFullYear()+(new Date(t.getFullYear(),st.getMonth(),st.getDate())<=t?1:0);const py=num(p.payYears);if(py>1)y=Math.min(y,py);return Math.max(y,0)*ann}
+function paidPrem(p){const st=pd(p.start);if(!st)return 0;const ann=annualRaw(p);if(!ann)return fq(p)===0?num(p.premium):0;const t=today();let y=t.getFullYear()-st.getFullYear()+(new Date(t.getFullYear(),st.getMonth(),st.getDate())<=t?1:0);const py=num(p.payYears);y=Math.min(y,py>1?py:20);return Math.max(y,0)*ann}
 function noteShort(t,p){t=String(t||"").replace(/\s+/g,"").trim();if(!t)return {t:""};
-  const amt=t.match(/^[^\d]{0,8}?([\d,.]+)\s*(萬|元)(?![\d倍%％])/);
+  const NOADD=/自負額|超過|不予|扣除|以下|未滿|低於|門檻|免賠/;
   if(/(已繳|所繳|實繳|總繳)保(險)?費/.test(t)&&p){const m=t.match(/([\d.]+)\s*倍/);const pc=t.match(/([\d.]+)\s*[%％]/);const k=m?parseFloat(m[1]):(pc?parseFloat(pc[1])/100:1);const v=Math.round(paidPrem(p)*k);if(v)return {v}}
-  if(p&&/(基本)?保(險)?(金)?額|保額/.test(t)){const base=policyBase(p);const pr=[...t.matchAll(/([\d.]+)\s*[%％]/g)].map(m=>parseFloat(m[1])/100);const mu=t.match(/保(險)?(金)?額[^\d]{0,4}([\d.]+)\s*倍/);
-    if(base!=null&&base>0){if(pr.length>=2&&/[~～至]/.test(t))return {v:null,r:{min:base*Math.min(...pr),max:base*Math.max(...pr)}};if(pr.length===1)return {v:base*pr[0]};if(mu)return {v:base*parseFloat(mu[3])}}}
-  if(amt&&!/[×x*]/.test(t)){const n=parseFloat(amt[1].replace(/,/g,""));if(isFinite(n)&&n)return {v:amt[2]==="萬"?n*10000:n}}
-  let x=t.replace(/保單價值準備金/g,"保價金").replace(/基本保險金額|保險金額/g,"保額").replace(/被保險人|要保人/g,"").replace(/保險金/g,"").replace(/之|的/g,"").replace(/給付/g,"");
-  x=x.split(/[，。；;：:]/)[0].replace(/[（(][^）)]*[）)]/g,"");if(x.length>16)x=x.slice(0,15)+"…";return {t:x||t.slice(0,15)}}
+  if(p&&/保(險)?(金)?額/.test(t)&&!NOADD.test(t)){const base=policyBase(p);const pr=[...t.matchAll(/([\d.]+)\s*[%％]/g)].map(m=>parseFloat(m[1])/100);const mu=t.match(/保(險)?(金)?額[^\d]{0,4}([\d.]+)\s*倍/)||t.match(/([\d.]+)\s*倍[^\d]{0,3}(?:基本)?保(?:險)?(?:金)?額/);const mk=mu?parseFloat(mu[3]||mu[1]):null;
+    const ok=base!=null&&base>0&&(isUSD(p)||base>=10000);
+    if(ok){if(pr.length>=2&&/[~～至]/.test(t))return {r:{min:base*Math.min(...pr),max:base*Math.max(...pr)}};if(pr.length===1)return {v:base*pr[0]};if(mk)return {v:base*mk}}}
+  const amt=t.match(/^[^\d]{0,8}?([\d,.]+)\s*(萬|元)(?![\d倍%％])/);
+  if(amt&&!/[×x*]/.test(t)&&!NOADD.test(t)){const n=parseFloat(amt[1].replace(/,/g,""));if(isFinite(n)&&n)return {v:amt[2]==="萬"?n*10000:n}}
+  const segs=t.split(/[，。；;：:]/).filter(Boolean);let x=segs.find(g=>/豁免|退還|加倍|給付|理賠|返還/.test(g)&&segs.length>1&&g!==segs[0])||segs[0]||t;
+  if(/^豁免(續期)?保(險)?費$/.test(x)&&segs.length>1)x=segs[0];
+  x=x.replace(/保單價值準備金/g,"保價金").replace(/基本保險金額|保險金額/g,"保額").replace(/被保險人|要保人/g,"").replace(/保險金/g,"").replace(/之|的/g,"").replace(/^給付/,"").replace(/經(醫師)?診斷確定|經醫師診斷/g,"").replace(/[（(][^）)]*[）)]/g,"");
+  if(x.length>16)x=x.slice(0,15)+"…";return {t:x||t.slice(0,15)}}
 function noteHtml(p){const ts=p.notes.map(n=>n.t).filter(Boolean);return ts.length?`<span class="rtx">${esc(ts.join("、"))}</span>`:""}
 function mergeParts(raw){let mn=0,mx=0,has=false;const notes=[];raw.forEach(v=>String(v.t).split(/\s*[+＋]\s*/).forEach(part=>{part=part.trim();if(!part)return;let r=parseRange(part);const k2=v.usd?usdRate():1;if(!r){const sh=noteShort(part,v.p);if(sh.r)r=sh.r;else if(sh.v!=null)r={min:sh.v,max:sh.v};else part=sh.t}if(r){mn+=r.min*k2;mx+=r.max*k2;has=true}else{const ex=notes.find(n=>n.t===part);if(ex){if(v.src&&!ex.src.includes(v.src))ex.src.push(v.src)}else notes.push({t:part,src:v.src?[v.src]:[]})}}));
   return {num:has?fmtRange({min:mn,max:mx}):"",notes}}
