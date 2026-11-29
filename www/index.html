@@ -1496,17 +1496,24 @@ function commitM(){const c=M.c;delete c.isNew;return saveClient(clone(c))}
 
 /* ========== 詳細保障項目 ========== */
 const COVD=[
- ["身故給付",[["d_gen","一般身故"],["d_acc","意外身故(含一般身故)"],["d_can","癌症身故(含一般身故)"]]],
+ ["身故給付",[["d_gen","一般身故"],["d_acc","意外身故(含一般身故)"],["d_can","癌症身故(含一般身故)"],["d_pv","保單價值(非即時金額)"]]],
  ["生存給付",[["s_ann","年金"],["s_mat","滿期金"]]],
- ["意外醫療",[["a_hosp","住院日額保險金"],["a_disc","出院療養金"],["a_visit","回診金"],["a_icu","每日加護病房"],["a_frac","意外骨折"]]],
+ ["意外醫療",[["a_hosp","住院日額保險金"],["a_disc","出院療養金"],["a_visit","回診金"],["a_icu","每日加護病房"],["a_burn","每日燒燙傷病房"],["a_opd","住院前後門診"],["a_frac","意外骨折"],["a_disl","意外脫臼手術"],["a_er","急診保險金"]]],
  ["疾病醫療",[["i_hosp","住院日額保險金"],["i_disc","出院療養金"],["i_icu","每日加護病房"],["i_opd","住院前後門診"],["i_er","急診保險金"]]],
- ["手術醫療",[["o_proc","特定處置保險金"],["o_dev","特定醫材補助保險金"],["o_opd","門診手術"],["o_in","住院手術"],["o_major","重大手術"]]],
- ["實支實付",[["r_room","每日住院限額"],["r_misc","醫療及雜費限額"],["r_misc10","醫療及雜費限額(需扣自負額10萬)"],["r_misc20","醫療及雜費限額(需扣自負額20萬)"],["r_opd","門診手術限額"],["r_surg","手術保險金限額(最高倍數)"],["r_inj","傷害醫療限額"]]],
- ["重疾給付",[["c_ci","重大疾病給付"],["c_sp","特定傷病"],["c_cisp","重大疾病暨特定傷病保險金"],["c_major","重大傷病"]]],
- ["癌症醫療",[["k_first","初次罹癌"],["k_early","初期或輕度癌症保險金"],["k_severe","重度癌症保險金"],["k_surg","癌症住院手術"],["k_hosp","住院日額保險金"],["k_disc","出院療養金"],["k_home","在家療養金"],["k_opd","門診保險金"]]],
- ["長照給付",[["l_once","長期照顧復健保險金(一次)"],["l_year","長期照顧保險金(分期-年)"]]],
- ["失能給付",[["x_year","失能生活扶助保險金(分期-年)"],["x_month","失能生活扶助保險金(分期-月)"],["x_acc","意外失能生活扶助保險金(分期-月)"]]]
+ ["手術醫療",[["o_proc","特定處置保險金"],["o_dev","特定醫材補助保險金"],["o_opd","門診手術"],["o_opdc","門診手術療養"],["o_in","住院手術"],["o_inc","住院手術療養、慰問"],["o_major","重大手術"],["o_majc","重大手術療養、慰問"],["o_sut","意外創傷縫合處置"]]],
+ ["失能給付",[["x_care","失能關懷保險金"],["x_accd","意外傷害失能保險金"],["x_year","失能生活扶助保險金(分期-年)"],["x_month","失能生活扶助保險金(分期-月)"],["x_acc","意外失能生活扶助保險金(分期-月)"]]],
+ ["長照給付",[["l_once","長期照顧復健保險金(一次)"],["l_year","長期照顧保險金(分期-年)"],["l_svc","長期照顧服務或長期照顧保險金(分期-年)"],["l_sp","特定疾病生存保險金(類長照)(分期-年)"]]],
+ ["實支實付",[["r_room","每日住院限額"],["r_room1","每日住院限額(需扣自負額1千)"],["r_room2","每日住院限額(需扣自負額2千)"],["r_roomd","每日住院限額(已扣自負額)"],["r_misc","醫療及雜費限額"],["r_misc10","醫療及雜費限額(需扣自負額10萬)"],["r_misc20","醫療及雜費限額(需扣自負額20萬)"],["r_miscd","醫療及雜費限額(已扣自負額)"],["r_proc1","特定處置保險金限額(需扣自負額1千)"],["r_opd","門診手術限額"],["r_opd1","門診手術限額(需扣自負額1千)"],["r_opd10","門診手術限額(需扣自負額1萬)"],["r_surg","手術保險金限額(最高倍數)"],["r_inj","傷害醫療限額"]]],
+ ["重疾給付",[["c_mild","輕度重大疾病保險金"],["c_psy","重大傷病保險金-慢性精神病"],["c_ci","重大疾病給付"],["c_sp","特定傷病"],["c_cisp","重大疾病暨特定傷病保險金"],["c_major","重大傷病"]]],
+ ["癌症醫療",[["k_first","初次罹癌"],["k_early","初期或輕度癌症保險金"],["k_spec","初次罹患特定癌症"],["k_severe","重度癌症保險金"],["k_surg","癌症住院手術"],["k_hosp","住院日額保險金"],["k_disc","出院療養金"],["k_home","在家療養金"],["k_icu","每日加護病房"],["k_opd","門診保險金"],["k_pre","住院前後門診"],["k_er","急診保險金"],["k_care","癌症照護保險金"],["k_chemo","化學治療"],["k_rad","放射線醫療"],["k_cr","化療或放療"],["k_tgt","標靶治療"]]],
+ ["其他保障",[["e_burnm","中度燒燙傷保險金"],["e_burns","嚴重燒燙傷保險金"],["e_wl1","水陸交通意外事故第一級失能保險金"],["e_fired","火災意外身故保險金"],["e_fire1","火災意外事故第一級失能保險金"],["e_term","生命末期保險金"],["e_trc8","交通意外住院照護保險金-連續住院8天以上"],["e_trh","交通意外事故住院日額保險金"],["e_cih","重大疾病住院醫療保險金"],["e_spt","特別治療保險金(一次)"],["e_evac","疾病/意外醫療-緊急醫療轉送保險金"],["e_evaca","緊急醫療轉送保險金(意外醫療)"],["e_bday","祝壽金"],["e_airdis","航空意外傷害失能保險金"],["e_bmt","骨髓移植保險金"],["e_ains","意外住院手術保險金"],["e_ainsb","意外住院手術補助保險金"],["e_aopd","意外門診手術保險金"],["e_amaj","意外重大手術慰問保險金"],["e_abone","意外特定筋骨手術保險金"],["e_dwat","意外身故-水上交通意外事故保險金"],["e_dsea","意外身故-海上交通意外事故保險金"],["e_dair","意外身故-航空交通意外事故保險金"],["e_dland","意外身故-陸上交通意外事故保險金"],["e_kcap","癌症醫療保險金給付上限"],["e_wvh","豁免要保人(喪失工作能力/意外/重疾)"],["e_wvi","豁免被保險人(喪失工作能力/意外/重疾)"]]]
 ];
+/* 報表分頁：比照國泰健檢，主表兩頁＋其他保障（只列有資料的列） */
+const COVD_PAGES=[["身故給付","生存給付","意外醫療","疾病醫療","手術醫療","失能給付","長照給付"],["實支實付","重疾給付","癌症醫療"],["其他保障"]];
+function covdTables(colgroup,thead,cellFn,cols,pageSub){const out=[];COVD_PAGES.forEach((names,pi)=>{const sparse=names.includes("其他保障");
+  const gs=names.map(n=>COVD.find(g=>g[0]===n)).filter(Boolean).map(g=>{const its=g[1].map(it=>({it,cells:cols.map(c=>cellFn(c,it[0],it[1]))})).filter(r=>!sparse||r.cells.some(x=>x));return [g[0],its]}).filter(g=>g[1].length);
+  if(!gs.length)return;
+  out.push(`<table class="rcov${pageSub||""}">${colgroup}${thead}${gs.map(g=>`<tbody class="rgrp">${g[1].map((r,j)=>`<tr>${j===0?`<th rowspan="${g[1].length}" class="rg">${g[0].slice(0,2)}<br>${g[0].slice(2)}</th>`:""}<td class="ri">${r.it[1]}</td>${r.cells.map(x=>`<td>${x}</td>`).join("")}</tr>`).join("")}</tbody><tbody class="gap"><tr><td colspan="7"></td></tr></tbody>`).join("")}</table>`)});return out}
 const COVD_KEYS=COVD.flatMap(g=>g[1].map(i=>i[0]));
 function wan(n){return n?(Math.floor(n*100)/100).toLocaleString("zh-TW")+"萬":""}
 function yuan(n){return n?fmt(n)+"元":""}
@@ -1787,9 +1794,8 @@ function buildReport(members,opt){opt=opt||{};const SEC=opt.sec||[1,2,4];
     const cell=(c,key,label)=>{if(!c)return"";const p=covParts(c,key);let mark="";
       if(p.notes.length){fn.push({who:c.name,item:label,lines:p.notes});mark=`<span class="rfn">註${fn.length}</span>`}
       return p.num?`<span class="rv">${esc(p.num)}</span>${mark?`<span class="rplus">＋</span>${mark}`:""}`:(mark?`<span class="rtxt">依條款</span>${mark}`:"")};
-    const tbl=`<table class="rcov"><colgroup><col style="width:40px"><col style="width:150px"><col span="5"></colgroup><thead><tr><th colspan="2" class="rins">被保險人</th>${cs.map(c=>`<th class="rname">${c?esc(c.name):""}</th>`).join("")}</tr></thead>
-      ${COVD.map(g=>`<tbody class="rgrp">${g[1].map((it,j)=>`<tr>${j===0?`<th rowspan="${g[1].length}" class="rg">${g[0].slice(0,2)}<br>${g[0].slice(2)}</th>`:""}<td class="ri">${it[1]}</td>${cs.map(c=>`<td>${cell(c,it[0],it[1])}</td>`).join("")}</tr>`).join("")}</tbody><tbody class="gap"><tr><td colspan="7"></td></tr></tbody>`).join("")}</table>`;
-    const blocks=[tbl];
+    const tbls=covdTables(`<colgroup><col style="width:40px"><col style="width:150px"><col span="5"></colgroup>`,`<thead><tr><th colspan="2" class="rins">被保險人</th>${cs.map(c=>`<th class="rname">${c?esc(c.name):""}</th>`).join("")}</tr></thead>`,cell,cs,"");
+    const blocks=tbls.slice();
     if(fn.length){const head=`<div class="rnh">📋 條件型給付說明 <span>（表中「註」的項目，金額需依保費、年齡或實際狀況計算）</span></div>`;
       const row=(x,n)=>`<tr><td class="rn">註${n+1}</td><td class="rw">${esc(x.who)}</td><td class="rit">${esc(x.item)}</td><td class="rd">${x.lines.map(l=>`<div class="rl">${l.src.length?`<b>${esc(l.src.join("、"))}</b>`:""}${esc(l.t)}</div>`).join("")}</td></tr>`;
       const PER=9;for(let k=0;k<fn.length;k+=PER)blocks.push((k===0?head:`<div class="rnh">📋 條件型給付說明（續）</div>`)+`<table class="rnt"><colgroup><col style="width:44px"><col style="width:70px"><col style="width:120px"><col></colgroup><thead><tr><th>註</th><th>被保險人</th><th>項目</th><th>給付說明</th></tr></thead><tbody>${fn.slice(k,k+PER).map((x,j)=>row(x,k+j)).join("")}</tbody></table>`)}
@@ -1800,9 +1806,8 @@ function buildReport(members,opt){opt=opt||{};const SEC=opt.sec||[1,2,4];
       const cell=(u,key,label)=>{if(!u)return"";const p=covPartsPs(u.g.items,key);let mark="";if(p.notes.length){fn.push({who:u.c.name+"｜"+(u.g.no||"未填"),item:label,lines:p.notes});mark=`<span class="rfn">註${fn.length}</span>`}
         return p.num?`<span class="rv">${esc(p.num)}</span>${mark?`<span class="rplus">＋</span>${mark}`:""}`:(mark?`<span class="rtxt">依條款</span>${mark}`:"")};
       const head=u=>{if(!u)return"";const m=u.g.items.find(x=>!x.rider)||u.g.items[0];return `<div class="rpolh">${coBadge(u.co,16)}<b>${esc(u.c.name)}</b></div><div class="rpoln">${esc(stripCode(m.product||""))}</div><div class="rpolno">${esc(u.g.no||"保單號碼未填")}</div>`};
-      const tbl=`<table class="rcov rpol"><colgroup><col style="width:40px"><col style="width:150px"><col span="5"></colgroup><thead><tr><th colspan="2" class="rins">保單</th>${us.map(u=>`<th class="rname">${head(u)}</th>`).join("")}</tr></thead>
-        ${COVD.map(g=>`<tbody class="rgrp">${g[1].map((it,j)=>`<tr>${j===0?`<th rowspan="${g[1].length}" class="rg">${g[0].slice(0,2)}<br>${g[0].slice(2)}</th>`:""}<td class="ri">${it[1]}</td>${us.map(u=>`<td>${cell(u,it[0],it[1])}</td>`).join("")}</tr>`).join("")}</tbody><tbody class="gap"><tr><td colspan="7"></td></tr></tbody>`).join("")}</table>`;
-      const blocks=[tbl];
+      const tbls=covdTables(`<colgroup><col style="width:40px"><col style="width:150px"><col span="5"></colgroup>`,`<thead><tr><th colspan="2" class="rins">保單</th>${us.map(u=>`<th class="rname">${head(u)}</th>`).join("")}</tr></thead>`,cell,us," rpol");
+      const blocks=tbls.slice();
       if(fn.length){const row=(x,n)=>`<tr><td class="rn">註${n+1}</td><td class="rw">${esc(x.who)}</td><td class="rit">${esc(x.item)}</td><td class="rd">${x.lines.map(l=>`<div class="rl">${esc(l.t)}</div>`).join("")}</td></tr>`;
         for(let k=0;k<fn.length;k+=9)blocks.push(`<div class="rnh">📋 條件型給付說明${k?"（續）":""}</div><table class="rnt"><colgroup><col style="width:44px"><col style="width:130px"><col style="width:120px"><col></colgroup><thead><tr><th>註</th><th>保單</th><th>項目</th><th>給付說明</th></tr></thead><tbody>${fn.slice(k,k+9).map((x,j)=>row(x,k+j)).join("")}</tbody></table>`)}
       sections.push({title:"保障內容明細（逐張保單）",sub:units.length>5?`第 ${i/5+1} 組`:"",blocks})}}
