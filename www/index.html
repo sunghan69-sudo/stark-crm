@@ -1611,7 +1611,11 @@ function matchProduct0(p,mc){const r=matchCore(p,p.product,mc);if(r)return r;con
 function matchCore(p,name,mc){const code=prodCode(name),co=coKey(polCo(p)),bn=baseName(name);
   const cs=new Set();if(code)(mc.byCode[code]||[]).forEach(x=>cs.add(x));if(bn)(mc.byName[bn]||[]).forEach(x=>cs.add(x));if(name)(mc.byName[name]||[]).forEach(x=>{if((x.aliases||[]).includes(name))cs.add(x)});
   let cand=[...cs];
-  if(co&&co!=="其他"){const same=cand.filter(x=>coKey(x.company)===co);if(same.length)cand=same;else cand=cand.filter(x=>!x.company||x.company==="其他")}
+  if(co&&co!=="其他"){const same=cand.filter(x=>coKey(x.company)===co);if(same.length)cand=same;else{const none=cand.filter(x=>!x.company||x.company==="其他");
+    /* 保單公司標錯（例：三商的 AWL 被標成國泰）：代碼＋商品名都對得上、且只屬於同一家公司的已核對商品，就跨公司配對 */
+    const nmOk=x=>[x.name,...(x.aliases||[])].some(n=>n&&(n===bn||baseName(n)===bn||n===name));
+    const xco=cand.filter(x=>x.status==="已核對"&&nmOk(x)&&((code&&code.length>=3&&x.code&&x.code.toUpperCase()===code)||(!code&&/[A-Z]{2,}/i.test(bn)&&x.name===bn)));
+    cand=none.length?none:(new Set(xco.map(x=>coKey(x.company))).size===1?xco:[])}}
   if(!cand.length)return null;if(code){const exact=cand.filter(x=>x.code&&x.code.toUpperCase()===code);if(exact.length)cand=exact}
   const st=p.start||"9999";cand.sort((a,b)=>(b.status==="已核對")-(a.status==="已核對")||(b.effective||"").localeCompare(a.effective||""));
   return cand.find(x=>!x.effective||x.effective<=st)||cand.find(x=>x.status==="已核對")||cand[cand.length-1]}
@@ -1634,7 +1638,7 @@ let _um=null;function prodUsage(pr){if(!_um||_um.t<Date.now()-1500){const m=new 
 function missingProducts(){const m={};S.clients.forEach(c=>(c.policies||[]).forEach(p=>{if(!active(p)||!p.product)return;const pr=matchProduct(p);if(pr&&pr.status==="已核對")return;
   const code=prodCode(p.product),co=coKey(polCo(p))||"未填公司",bn=baseName(p.product);const k=co+"|"+(code||bn);if(!m[k])m[k]={co,code,name:bn,full:p.product,clients:new Set(),draft:pr||null};m[k].clients.add(c.name)}));
   const ig=S.ignoredMissing||[];return Object.values(m).filter(x=>!ig.includes(x.co+"|"+(x.code||x.name))).sort((a,b)=>b.clients.size-a.clients.size)}
-function finfoSearchUrl(co,name,code){return "https://www.google.com/search?q="+encodeURIComponent(["site:finfo.tw",co==="未填公司"?"":co,name,code].filter(Boolean).join(" "))}
+function finfoSearchUrl(co,name,code){return "https://www.google.com/search?q="+encodeURIComponent(["site:finfo.tw",(co==="未填公司"||code)?"":co,name,code].filter(Boolean).join(" "))}
 function termsSearchUrl(co,name,code){return "https://www.google.com/search?q="+encodeURIComponent([co==="未填公司"?"":co,name,code,"條款"].filter(Boolean).join(" "))}
 /* ===== 條款統計：各家保險公司條款數量＋更新狀況（商品庫頁上方） ===== */
 function prodStats(){const by={},now=Date.now(),D7=7*864e5,today=new Date();today.setHours(0,0,0,0);
