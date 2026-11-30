@@ -1,17 +1,17 @@
-# Graph Report - stark-crm  (2026-11-27)
+# Graph Report - stark-crm  (2026-11-30)
 
 ## Corpus Check
-- 16 files · ~14,132 words
+- 17 files · ~15,439 words
 - Verdict: corpus is large enough that graph structure adds value.
-- Unclassified: 4 file(s) not represented in the graph (top: (none) 2, .rules 1, .webmanifest 1)
+- Unclassified: 5 file(s) not represented in the graph (top: (none) 2, .rules 1, .gs 1)
 
 ## Summary
-- 184 nodes · 220 edges · 15 communities (9 shown, 6 thin omitted)
-- Extraction: 99% EXTRACTED · 1% INFERRED · 0% AMBIGUOUS · INFERRED: 3 edges (avg confidence: 0.85)
+- 184 nodes · 222 edges · 16 communities (10 shown, 6 thin omitted)
+- Extraction: 98% EXTRACTED · 2% INFERRED · 0% AMBIGUOUS · INFERRED: 5 edges (avg confidence: 0.71)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `460c882f`
+- Built from commit: `f856806e`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -26,6 +26,7 @@
 - steps
 - app-update.js
 - market.mjs
+- steps
 - 史塔克客戶管理系統 Stark Insurance CRM
 - music.py
 - sw.js
@@ -48,7 +49,7 @@
 ## Import Cycles
 - None detected.
 
-## Communities (15 total, 6 thin omitted)
+## Communities (16 total, 6 thin omitted)
 
 ### Community 0 - "android"
 Cohesion: 0.10
@@ -71,8 +72,8 @@ Cohesion: 0.12
 Nodes (21): dependencies, @capacitor/android@^8.6.2, @capacitor/core@^8.6.2, @capacitor/filesystem@^8.0.0, @capacitor/share@^8.0.0, description, devDependencies, @capacitor/assets@^4.0.0 (+13 more)
 
 ### Community 6 - "graph.yml"
-Cohesion: 0.10
-Nodes (20): concurrency, cancel-in-progress, group, runs-on, steps, jobs, graph, name (+12 more)
+Cohesion: 0.12
+Nodes (11): concurrency, cancel-in-progress, group, name, on, push, workflow_dispatch, permissions (+3 more)
 
 ### Community 7 - "steps"
 Cohesion: 0.11
@@ -81,6 +82,10 @@ Nodes (18): VIDEOS, jobs, market, runs-on, steps, name, on, schedule (+10 more)
 ### Community 9 - "market.mjs"
 Cohesion: 0.14
 Nodes (11): CAT, catOf(), cnyes(), IDX, news(), out, TW, UA (+3 more)
+
+### Community 11 - "steps"
+Cohesion: 0.22
+Nodes (9): runs-on, steps, jobs, graph, name, run, uses, with (+1 more)
 
 ### Community 12 - "史塔克客戶管理系統 Stark Insurance CRM"
 Cohesion: 0.20
@@ -103,6 +108,6 @@ _Questions this graph is uniquely positioned to answer:_
 - **Should `package.json` be split into smaller, more focused modules?**
   _Cohesion score 0.11688311688311688 - nodes in this community are weakly interconnected._
 - **Should `graph.yml` be split into smaller, more focused modules?**
-  _Cohesion score 0.09523809523809523 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.125 - nodes in this community are weakly interconnected._
 - **Should `steps` be split into smaller, more focused modules?**
   _Cohesion score 0.10526315789473684 - nodes in this community are weakly interconnected._
