@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>史塔克客戶管理系統</title>
+<meta name="theme-color" content="#14365c">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/app.css?v=91">
+</head>
+<body>
+<div class="app">
+  <aside class="side">
+    <div class="brand"><b>史塔克客戶管理系統</b><small id="brandSub">Stark Insurance CRM</small></div>
+    <nav class="nav" id="nav"></nav>
+    <div class="foot" id="syncState">連線中…</div>
+  </aside>
+  <main class="main" id="main"></main>
+</div>
+<div class="navback" id="navBack"></div>
+<button class="navfab" id="navFab" aria-label="選單" title="選單">☰</button>
+<div id="modalRoot"></div>
+<script src="vendor/firebase-app-compat.js"></script>
+<script src="vendor/firebase-auth-compat.js"></script>
+<script src="vendor/firebase-firestore-compat.js"></script>
+<script src="vendor/stark-ai.js" defer></script>
+<script src="vendor/jspdf.umd.min.js" defer></script>
+<script src="vendor/html2canvas.min.js" defer></script>
+<script src="firebase-config.js"></script>
+<script src="app-version.js"></script>
+<script src="app-update.js" defer></script>
+<script src="js/01-core.js?v=91"></script>
+<script src="js/02-store.js?v=91"></script>
+<script src="js/03-views.js?v=91"></script>
+<script src="js/04-client.js?v=91"></script>
+<script src="js/05-products.js?v=91"></script>
+<script src="js/06-report.js?v=91"></script>
+<script src="js/07-import.js?v=91"></script>
+<script src="js/08-modules.js?v=91"></script>
+<script src="js/09-boot.js?v=91"></script>
+</body>
+</html>

@@ -1,0 +1,228 @@
+/* 史塔克CRM｜常用建議書、行銷專區、投資型報表、操作影片、小彈窗、匯出
+   由 index.html 拆出（2026-12-02）。所有檔案共用同一個全域範圍，依 index.html 的順序載入；
+   這裡只放「宣告」（函式與常數），會在載入時就執行的程式一律放在 09-boot.js。 */
+"use strict";
+
+/* ========== 常用建議書（各保險公司試算表／建議書，資料檔 proposals/proposals.json） ========== */
+const PROP_BASE="https://sunghan69-sudo.github.io/stark-crm/proposals/";
+async function loadProps(force){if(!force&&Date.now()-propsAt<10*60*1000)return;propsAt=Date.now();
+  try{const r=await fetch(PROP_BASE+"proposals.json?t="+Math.floor(Date.now()/600000),{cache:"no-store"});if(!r.ok)return;const j=await r.json();PROPS=j;try{localStorage.setItem("stark-props",JSON.stringify(j))}catch(e){}if(S.view==="proposals"&&!M)render()}catch(e){}}
+function propFileName(x){const ext=(x.file.match(/\.\w+$/)||[".xls"])[0];return `${x.co}_${x.title}${x.code&&!/・/.test(x.code)?"("+x.code+")":""}_${x.kind||"建議書"}_${(x.date||"").replace(/-/g,"")}${ext}`.replace(/[\\/:*?"<>|（）]/g,m=>m==="（"?"(":m==="）"?")":"")}
+function vProps(){loadProps();const items=(PROPS&&PROPS.items)||[];
+  const head=`<div class="top"><div><h1>常用建議書</h1><div class="sub">各保險公司常用試算表／建議書，依公司分類，點「下載」即可用 Excel 開啟${PROPS&&PROPS.updated?"｜更新 "+esc(PROPS.updated):""}</div></div></div>`;
+  if(!items.length)return head+`<div class="card empty"><b>${PROPS?"目前還沒有建議書":"載入中…"}</b>${PROPS?"把試算表或建議書檔案傳給管理者即可上架":"正在讀取建議書清單"}</div>`;
+  const cos=[...new Set(items.map(x=>x.co))].sort((a,b)=>a.localeCompare(b,"zh-Hant-TW-u-co-stroke"));
+  if(propCo&&!cos.includes(propCo))propCo="";
+  const chips=`<div class="row" style="flex-wrap:wrap;gap:6px"><button class="chip ${!propCo?"on":""}" data-act="propCo" data-v="">全部（${items.length}）</button>${cos.map(c=>`<button class="chip ${propCo===c?"on":""}" data-act="propCo" data-v="${esc(c)}">${coBadge(c,16)} ${esc(c)}（${items.filter(x=>x.co===c).length}）</button>`).join("")}</div>`;
+  const card=x=>`<div class="card prop" data-s="${esc([x.co,x.title,x.code,x.cat,x.ver,x.desc,(x.tags||[]).join(" ")].join(" ").toLowerCase())}" style="margin:0">
+    <div class="row" style="justify-content:space-between;align-items:flex-start;gap:10px"><div style="flex:1;min-width:0"><div style="font-weight:700;font-size:16px">${esc(x.title)}</div>
+    <div class="sub" style="margin-top:2px">${x.code?`<span class="mono">${esc(x.code)}</span>｜`:""}${esc(x.kind||"建議書")}${x.cur?"｜"+esc(x.cur):""}${x.cat?"｜"+esc(x.cat):""}</div></div>
+    <div class="row" style="gap:6px;flex-wrap:wrap;justify-content:flex-end">${x.calc?`<button class="btn p sm" data-act="propCalc" data-id="${esc(x.id)}">🧮 線上試算</button>`:""}<a class="btn sm" href="${PROP_BASE+x.file}" download="${esc(propFileName(x))}" target="_blank" rel="noopener">⬇ 下載 Excel</a></div></div>
+    ${x.desc?`<div style="margin-top:8px;font-size:14px;line-height:1.6">${esc(x.desc)}</div>`:""}
+    <div class="row" style="margin-top:8px;flex-wrap:wrap;gap:4px">${(x.tags||[]).map(t=>`<span class="tag">${esc(t)}</span>`).join("")}</div>
+    <div class="sub" style="margin-top:8px">版本日 ${esc(x.date||"—")}${x.ver?"｜"+esc(x.ver):""}${x.size?"｜"+esc(x.size):""}${x.note?`｜<span style="color:#b5651d">⚠ ${esc(x.note)}</span>`:""}</div></div>`;
+  const groups=cos.filter(c=>!propCo||c===propCo).map(c=>{const list=items.filter(x=>x.co===c).sort((a,b)=>(b.date||"").localeCompare(a.date||""));
+    return `<section class="propgrp" style="margin-top:18px"><h3 class="row" style="gap:8px;margin:0 0 10px">${coBadge(c,26)} ${esc(c)} <span class="sub" style="font-weight:400">${list.length} 份</span></h3>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px">${list.map(card).join("")}</div></section>`}).join("");
+  return head+`<div class="card"><input class="inp search" id="propQ" placeholder="搜尋商品名稱、代碼、險種…">${chips}</div>${groups}<div class="card empty" id="propNone" style="display:none;margin-top:14px">找不到符合的建議書</div>
+  <div class="sub" style="margin-top:16px">※ 試算結果僅供參考，實際內容以各公司最新版本、條款及核保結果為準。檔案若顯示唯讀或需啟用巨集，請在 Excel 選「啟用內容」。</div>`}
+function filterProps(){const el=document.getElementById("propQ");if(!el)return;const q=el.value.trim().toLowerCase();let n=0;
+  document.querySelectorAll(".card.prop").forEach(c=>{const ok=!q||q.split(/\s+/).every(w=>c.dataset.s.includes(w));c.style.display=ok?"":"none";if(ok)n++});
+  document.querySelectorAll(".propgrp").forEach(g=>{g.style.display=[...g.querySelectorAll(".card.prop")].some(c=>c.style.display!=="none")?"":"none"});
+  const none=document.getElementById("propNone");if(none)none.style.display=n?"none":""}
+
+/* ========== 行銷專區（投資型連結標的週報，資料檔 mkt/marketing.json 每週更新） ========== */
+const MKTG_URL="https://sunghan69-sudo.github.io/stark-crm/mkt/marketing.json";
+async function loadMktg(force){if(!force&&Date.now()-mktgAt<10*60*1000)return;mktgAt=Date.now();
+  try{const r=await fetch(MKTG_URL+"?t="+Math.floor(Date.now()/600000),{cache:"no-store"});if(!r.ok)return;const j=await r.json();MKTG=j;try{localStorage.setItem("stark-mktg",JSON.stringify(j))}catch(e){}if(S.view==="marketing"&&!M)render()}catch(e){}}
+function mktgTable(rep,list,usd){const amt=mktgAmt;const has=k=>list.some(x=>x[k]!=null&&x[k]!=="");
+  const pc=v=>v==null||v===""?"—":`<span class="${v>0?"mup":v<0?"mdn":""}">${v>0?"+":""}${(+v).toFixed(2)}%</span>`;
+  const covOf=x=>(x.y1!=null&&x.y1!==""&&x.rate)?x.y1/(x.rate*12):null;
+  const covCell=x=>{const c=covOf(x);if(c==null)return `<span class="sub" title="近一年報酬資料不足，無法計算">—</span>`;const cls=c>=1?"covg":c>=0?"covy":"covr";const lab=c>=1?"配息大致由報酬支應":c>=0?"配息部分來自本金":"淨值下跌、配息多為本金";return `<span class="covb ${cls}" title="近一年總報酬 ${x.y1>0?"+":""}${(+x.y1).toFixed(2)}% ÷ 年化配息率 ${(x.rate*12).toFixed(1)}%（月配×12）｜${lab}">${c.toFixed(1)}×</span>`};
+  const navL=(list[0]&&list[0].navLabel)||"最新淨值";
+  return `<div style="overflow-x:auto"><table class="tbl mktg"><thead><tr><th>#</th><th>連結標的</th><th>代碼</th>${has("rr")?"<th>RR</th>":""}<th class="r">${esc(navL)}</th>${has("navDate")?'<th class="hide-m">淨值日期</th>':""}<th class="hide-m">配息基準日</th>${has("div")?'<th class="r hide-m">每單位配息</th>':""}<th class="r">月配息率</th><th class="r" title="近一年總報酬 ÷ 年化配息率（月配息率×12）。≥1×＝配息大致由報酬支應；0〜1×＝部分來自本金；<0×＝淨值下跌、配息多為本金">配息覆蓋率</th>${has("ytd")?'<th class="r hide-m">今年以來</th>':""}${has("m3")?'<th class="r hide-m">近三月</th>':""}<th class="r">預估單位數</th><th class="r">預估每月配息</th></tr></thead><tbody>${list.map((x,i)=>{const units=usd?amt/rep.usd/x.nav:amt/x.nav;const pay=amt*x.rate/100;
+  return `<tr><td>${i+1}</td><td><b>${esc(x.name)}</b>${x.type?`<span class="tag" style="margin-left:6px">${esc(x.type)}</span>`:""}${x.flag?`<div class="sub" style="color:#b5651d">† ${esc(x.flag)}</div>`:""}</td><td class="mono">${esc(x.code)}</td>${has("rr")?`<td>${x.rr?`<span class="tag ${/RR[45]/.test(x.rr)?"o":"g"}">${esc(x.rr)}</span>`:"—"}</td>`:""}<td class="r">${x.nav}</td>${has("navDate")?`<td class="hide-m">${esc(x.navDate||"")}</td>`:""}<td class="hide-m">${esc(x.divDate)}</td>${has("div")?`<td class="r hide-m">${x.div??"—"}</td>`:""}<td class="r"><b style="color:#0f7c8a">${x.rate.toFixed(2)}%${x.flag?"†":""}</b></td><td class="r">${covCell(x)}</td>${has("ytd")?`<td class="r hide-m">${pc(x.ytd)}</td>`:""}${has("m3")?`<td class="r hide-m">${pc(x.m3)}</td>`:""}<td class="r">${fmt(Math.round(units))}</td><td class="r"><b>${fmt(Math.round(pay))}</b> 元</td></tr>`}).join("")}</tbody></table></div>`}
+function vMkt(){loadMktg();const reps=(MKTG&&MKTG.reports)||[];
+  if(!reps.length)return `<div class="top"><h1>行銷專區</h1></div><div class="card empty"><b>載入中…</b>正在讀取最新的標的報告</div>`;
+  const rep=reps.find(r=>r.id===mktgRep)||reps[0];const amtW=Math.round(mktgAmt/10000);
+  return `<div class="top"><div><h1>行銷專區</h1><div class="sub">投資型商品連結標的週報｜資料每週更新，本報告日期 ${esc(rep.date)}</div></div></div>
+  ${reps.length>1?`<div class="tabs">${reps.map(r=>`<button class="tab ${r.id===rep.id?"on":""}" data-act="mktgRep" data-id="${r.id}">${esc(r.company)} ${esc(r.product)}</button>`).join("")}</div>`:""}
+  <div class="banner" style="background:#fff7ec;border-color:#f3d6ad;color:#8a5a14">🔒 內部研究資料・僅供內部參考，請勿外傳、轉載或直接提供給客戶。配息可能含本金，預估數字未扣保單費用。</div>
+  <div class="card"><div class="row" style="align-items:flex-start;gap:16px;flex-wrap:wrap"><div style="flex:1;min-width:240px"><div class="sub">${esc(rep.company)}</div><h2 style="margin:2px 0">${esc(rep.product)}（${esc(rep.code)}）</h2><div>${esc(rep.title)}</div>
+    <div class="sub" style="margin-top:6px">報告日期 ${esc(rep.date)}｜資料日期 ${esc(rep.dataDate)}｜美元匯率 ${rep.usd}（臺銀即期賣出）</div></div>
+    <label style="min-width:200px"><span class="sub">試算投資金額（萬元新臺幣）</span><input class="inp" id="mktgAmt" type="number" min="1" step="1" value="${amtW}"></label></div>
+    <div class="hint" style="margin-top:8px">篩選規則：${esc(rep.rule)}</div>
+    <div class="hint" style="margin-top:6px">配息覆蓋率＝近一年總報酬 ÷ 年化配息率（月配息率×12），用來觀察配息是「賺來的」還是「配本金」：<span class="covb covg">≥1×</span> 配息大致由報酬支應　<span class="covb covy">0〜1×</span> 部分來自本金　<span class="covb covr">&lt;0×</span> 淨值下跌、配息多為本金（數字僅供觀察，不影響現行排名）。</div></div>
+  <div class="card"><h2>🇹🇼 台幣計價標的・月配息率前 ${rep.twd.length}</h2>${mktgTable(rep,rep.twd,false)}</div>
+  <div class="card"><h2>🇺🇸 美金計價標的・月配息率前 ${rep.usdList.length}</h2>${mktgTable(rep,rep.usdList,true)}</div>
+  <div class="card"><h2>重點摘要</h2><ul style="margin:0;padding-left:20px;line-height:1.9">${(rep.summary||[]).map(t=>`<li>${esc(t)}</li>`).join("")}</ul>
+    <div class="hint" style="margin-top:10px">${rep.rateNote?esc(rep.rateNote)+"。":""}預估單位數：台幣＝金額÷淨值；美金＝(金額÷匯率)÷淨值。預估每月配息＝金額×月配息率（未扣任何保單費用）。${rep.note?esc(String(rep.note).replace(/。$/,""))+"。":""}資料來源：${esc(rep.source)}。本資料不構成投資建議，實際依申購日淨值與匯率為準。</div></div>`}
+
+/* ========== 投資型客戶報表（僅管理員可見；客戶資料存在自己帳號 users/{uid}/items/invReport，不放進公開的程式碼） ========== */
+function canInv(){return S.mode!=="cloud"||!!S.isAdmin}
+let invQ="",invClearArm=0;
+function invN(n,usd){if(n==null||n===""||isNaN(+n))return"—";return (+n).toLocaleString("en-US",{minimumFractionDigits:usd?2:0,maximumFractionDigits:usd?2:0})}
+function invU(n){return n==null||isNaN(+n)?"—":(+n).toLocaleString("en-US",{minimumFractionDigits:4,maximumFractionDigits:4})}
+function invP(v){if(v==null||isNaN(+v))return"—";const x=+v*100;return `<span class="${x>0?"mup":x<0?"mdn":""}">${x>0?"+":""}${x.toFixed(2)}%</span>`}
+/* 報表的姓名、ID 是遮罩過的（例：王*明／A123****45），用身分證前 4 碼＋後 2 碼比對 CRM 客戶，比不到再用姓名頭尾字 */
+function invMatch(cu){const m=String(cu.id||"").toUpperCase().match(/^([A-Z]\d{3})\*+(\d{2})$/);
+  let hit=m?S.clients.filter(c=>{const id=String(c.idNo||"").toUpperCase().replace(/\s/g,"");return id.length===10&&id.startsWith(m[1])&&id.endsWith(m[2])}):[];
+  if(!hit.length){const nm=String(cu.name||"");if(nm.length>=2){const byNm=S.clients.filter(c=>{const n=String(c.name||"").trim();return n.length===nm.length&&n[0]===nm[0]&&n[n.length-1]===nm[nm.length-1]});if(byNm.length===1)hit=byNm}}
+  const ex=S.invExclude||[];return hit.filter(c=>!ex.includes(String(cu.id)+"|"+c.id))}
+function invPolicy(p,R){const usd=p.ccy==="美金";const nm=c=>(R.names&&R.names[c])||c;const months=R.months||[];
+  const prem=p.prem||[],funds=p.funds||[],dist=p.dist||[];
+  const invTot=prem.reduce((s,x)=>s+(+x.amt||0),0);const valTot=funds.reduce((s,x)=>s+(+x.val||0),0),costTot=funds.reduce((s,x)=>s+(+x.cost||0),0);
+  const codes=[...funds.map(f=>f.code)];dist.forEach(d=>{if(!codes.includes(d.code))codes.push(d.code)});
+  const cellAmt=(c,m)=>dist.filter(d=>d.code===c&&String(d.date).slice(0,6)===m&&d.st==="已完成").reduce((s,d)=>s+(+d.amtP||0),0);
+  const pend=dist.filter(d=>d.st==="處理中");const real=dist.filter(d=>d.st!=="不處理");
+  const mTot=months.map(m=>codes.reduce((s,c)=>s+cellAmt(c,m),0));const allTot=mTot.reduce((a,b)=>a+b,0);
+  return `<div class="card" style="margin:10px 0;box-shadow:none;border:1px solid var(--line)">
+  <div class="row" style="flex-wrap:wrap;gap:8px;align-items:baseline"><b class="mono">${esc(p.no)}</b><span>${esc(p.product)}</span><span class="tag">${esc(p.ccy)}</span><span class="sub">被保險人 ${esc(p.insured)}｜生效日 ${esc(p.eff)}</span></div>
+  <div class="row" style="flex-wrap:wrap;gap:18px;margin:10px 0 4px">
+    <div><div class="sub">投入金額</div><b style="font-size:18px">${invN(invTot,usd)}</b></div>
+    <div><div class="sub">持有成本</div><b style="font-size:18px">${funds.length?invN(costTot,usd):"—"}</b></div>
+    <div><div class="sub">目前價值</div><b style="font-size:18px">${funds.length?invN(valTot,usd):"—"}</b></div>
+    <div><div class="sub">報酬率</div><b style="font-size:18px">${funds.length&&costTot?invP(valTot/costTot-1):"—"}</b></div>
+    <div><div class="sub">累計已領配息</div><b style="font-size:18px;color:#0f7c8a">${invN(allTot,usd)}</b></div></div>
+  <h3 style="margin:14px 0 6px;font-size:14px">① 投入金額</h3>
+  <div style="overflow-x:auto"><table class="tbl"><thead><tr><th>投入日</th><th>類別</th><th>狀態</th><th>投入標的</th><th class="r">金額（${esc(p.ccy)}）</th></tr></thead><tbody>
+  ${prem.map(x=>`<tr><td>${esc(x.date||"—")}</td><td>${esc(x.typ)}</td><td>${esc(x.st)}</td><td class="sub">${esc(nm(x.code))}</td><td class="r">${invN(x.amt,usd)}</td></tr>`).join("")||`<tr><td colspan="5" class="sub">無</td></tr>`}
+  <tr><td colspan="4" class="r"><b>投入合計</b></td><td class="r"><b>${invN(invTot,usd)}</b></td></tr></tbody></table></div>
+  <h3 style="margin:14px 0 6px;font-size:14px">② 目前標的、投資比例與單位數</h3>
+  ${funds.length?`<div style="overflow-x:auto"><table class="tbl"><thead><tr><th>投資標的</th><th>幣別</th><th class="r">持有成本</th><th class="r">目前價值</th><th class="r">投資比例</th><th class="r">原本單位數</th><th class="r">目前單位數</th><th class="r hide-m">配息增加</th><th class="r">報酬率</th></tr></thead><tbody>
+  ${funds.map(f=>`<tr><td><b>${esc(nm(f.code))}</b><div class="sub mono">${esc(f.code)}</div></td><td>${esc(f.ccy)}</td><td class="r">${invN(f.cost,usd)}</td><td class="r">${invN(f.val,usd)}</td><td class="r"><b>${valTot?((f.val/valTot)*100).toFixed(2)+"%":"—"}</b></td><td class="r">${invU(f.buyU)}</td><td class="r">${invU(f.units)}</td><td class="r hide-m">${invU((+f.units||0)-(+f.buyU||0))}</td><td class="r">${invP(f.ret)}</td></tr>`).join("")}
+  </tbody></table></div>`:`<div class="hint">尚無投資標的資料（保單剛成立、保費尚未投入）</div>`}
+  <h3 style="margin:14px 0 6px;font-size:14px">③ 各標的每月領息／資產撥回（${esc(p.ccy)}，未領月份為 0）</h3>
+  <div style="overflow-x:auto"><table class="tbl"><thead><tr><th>投資標的</th>${months.map(m=>`<th class="r">${esc(m)}</th>`).join("")}<th class="r">合計</th></tr></thead><tbody>
+  ${(codes.length?codes:["—"]).map(c=>{const v=months.map(m=>c==="—"?0:cellAmt(c,m));return `<tr><td>${c==="—"?'<span class="sub">尚無標的</span>':esc(nm(c))}</td>${v.map(x=>`<td class="r">${invN(x,usd)}</td>`).join("")}<td class="r"><b>${invN(v.reduce((a,b)=>a+b,0),usd)}</b></td></tr>`}).join("")}
+  <tr><td><b>每月合計</b></td>${mTot.map(x=>`<td class="r"><b>${invN(x,usd)}</b></td>`).join("")}<td class="r"><b>${invN(allTot,usd)}</b></td></tr></tbody></table></div>
+  ${pend.map(d=>`<div class="hint">註：${esc(nm(d.code))} ${esc(d.date)} 配息 ${invN(d.amtF,true)}（標的幣別）處理中，${esc(p.ccy)}金額尚未入帳，暫列 0。</div>`).join("")}
+  ${real.length?`<h3 style="margin:14px 0 6px;font-size:14px">④ 配息明細（現金給付／再投入）</h3><div style="overflow-x:auto"><table class="tbl"><thead><tr><th>配息基準日</th><th>投資標的</th><th class="r">金額（標的幣別）</th><th class="r">金額（${esc(p.ccy)}）</th><th class="r">現金給付</th><th class="r">再投入</th><th>狀態</th></tr></thead><tbody>
+  ${real.map(d=>`<tr><td>${esc(d.date)}</td><td>${esc(nm(d.code))}</td><td class="r">${invN(d.amtF,true)}</td><td class="r">${invN(d.amtP,usd)}</td><td class="r">${invN(d.cash,usd)}</td><td class="r">${invN(d.rein,usd)}</td><td>${esc(d.st)}</td></tr>`).join("")}</tbody></table></div>`:""}
+  </div>`}
+function vInv(){if(!canInv())return vDash();const R=S.invReport;
+  const imp=`<label class="btn a" style="cursor:pointer">📥 匯入報表資料<input type="file" id="invFile" accept=".json,application/json" style="display:none"></label>`;
+  const head=`<div class="top"><div><h1>投資型客戶報表</h1><div class="sub">${R?`${esc(R.company||"")}・資料來源 ${esc(R.source||"")}・資料日期 ${esc(R.date||"")}・${(R.customers||[]).length} 位客戶`:"客戶投資標的、投入金額與每月配息"}</div></div><div class="row" style="gap:8px">${imp}${R?`<button class="btn ghost" data-act="invClear">${invClearArm>Date.now()?"再按一次確認清除":"清除資料"}</button>`:""}</div></div>
+  <div class="banner" style="background:#fff7ec;border-color:#f3d6ad;color:#8a5a14">🔒 僅管理員帳號可見。客戶資料只存在你自己的雲端帳號，不會出現在其他使用者的系統或公開的程式碼裡。</div>`;
+  if(!R)return head+`<div class="card empty"><b>還沒有報表資料</b>按右上角「匯入報表資料」，選擇 Claude 產生的「投資型客戶報表資料_日期.json」。</div>`;
+  const q=invQ.trim();const list=(R.customers||[]).filter(cu=>!q||(cu.name||"").includes(q)||(cu.id||"").includes(q.toUpperCase())||(cu.policies||[]).some(p=>(p.no||"").includes(q.toUpperCase())));
+  const sumRow=cu=>{const ps=cu.policies||[];const by={};ps.forEach(p=>{const k=p.ccy;by[k]=by[k]||{inv:0,val:0,dist:0};by[k].inv+=(p.prem||[]).reduce((s,x)=>s+(+x.amt||0),0);by[k].val+=(p.funds||[]).reduce((s,x)=>s+(+x.val||0),0);by[k].dist+=(p.dist||[]).filter(d=>d.st==="已完成").reduce((s,d)=>s+(+d.amtP||0),0)});
+    const rows=Object.entries(by);if(!rows.length)return `<div class="sub">尚無投入資料</div>`;
+    return `<table class="invsum"><thead><tr><th>幣別</th><th class="r">投入</th><th class="r">目前價值</th><th class="r">已領配息</th><th class="r">損益(含息)</th></tr></thead><tbody>${rows.map(([k,v])=>{const u=k==="美金";const pl=v.val+v.dist-v.inv;const cls=pl>0?"mup":pl<0?"mdn":"";return `<tr><td><span class="tag">${esc(k)}</span></td><td class="r">${invN(v.inv,u)}</td><td class="r">${invN(v.val,u)}</td><td class="r dist">${invN(v.dist,u)}</td><td class="r ${cls}">${pl>0?"+":""}${invN(pl,u)}</td></tr>`}).join("")}</tbody></table>`};
+  return head+`<div class="card"><input class="inp" id="invQ" placeholder="搜尋客戶姓名、ID 或保單號碼" value="${esc(invQ)}"></div>
+  ${list.map(cu=>{const mt=invMatch(cu);return `<details class="card" style="padding:0"><summary style="cursor:pointer;padding:14px 16px;list-style:none"><div class="row" style="justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px"><div style="display:flex;align-items:center;flex-wrap:wrap;gap:6px"><b style="font-size:18px">${esc(cu.name)}</b> <span class="sub mono" style="font-size:13px">${esc(cu.id)}</span> <span class="tag">${(cu.policies||[]).length} 張保單</span>${mt.length?mt.map(c=>`<span class="tag g" style="display:inline-flex;align-items:center;gap:5px">CRM：${esc(c.name)}<span data-act="invExcl" data-cu="${esc(cu.id)}" data-cid="${esc(c.id)}" title="移除這個對應" style="cursor:pointer;font-weight:bold;opacity:.55;padding:0 2px">✕</span></span>`).join(""):`<span class="tag">CRM 未對應</span>`}</div><span class="sub" style="font-size:12px;white-space:nowrap">明細 ▾</span></div><div style="margin-top:10px;overflow-x:auto">${sumRow(cu)}</div></summary>
+  <div style="padding:0 16px 14px">${mt.length?`<div class="row" style="gap:8px;margin-bottom:6px;align-items:center">${mt.map(c=>`<button class="btn sm ghost" data-act="openClient" data-id="${c.id}" data-tab="pol">開啟 ${esc(c.name)} 客戶資料 ›</button>`).join("")}${(S.invExclude||[]).some(k=>k.startsWith(String(cu.id)+"|"))?`<button class="btn sm ghost" data-act="invIncl" data-cu="${esc(cu.id)}" style="color:#0f7c8a">↩ 還原已移除的對應</button>`:""}</div>`:`${(S.invExclude||[]).some(k=>k.startsWith(String(cu.id)+"|"))?`<div class="row" style="margin-bottom:6px"><button class="btn sm ghost" data-act="invIncl" data-cu="${esc(cu.id)}" style="color:#0f7c8a">↩ 還原已移除的對應</button></div>`:""}`}
+  ${(cu.policies||[]).map(p=>invPolicy(p,R)).join("")}</div></details>`}).join("")||`<div class="card empty"><b>找不到符合的客戶</b></div>`}
+  <div class="hint">投入金額＝新契約投入＋續期保費實際進入投資帳戶的淨額（已扣保費費用）。原本單位數＝安聯「申購單位數餘額」；目前單位數含配息再投入。每月配息依配息基準日月份歸屬，含現金給付與再投入。CRM 對應用身分證前 4 碼＋後 2 碼比對。</div>`}
+async function invImport(file){try{const j=JSON.parse(await file.text());if(!j||j.kind!=="stark-invreport"||!Array.isArray(j.customers))throw new Error("不是投資型客戶報表資料檔");
+  j.type="invreport";j.importedAt=new Date().toISOString();S.invReport=j;await writeDoc("invReport",clone(j));
+  let tagged=0;const seen=new Set();for(const cu of j.customers){for(const c of invMatch(cu)){if(seen.has(c.id))continue;seen.add(c.id);if(!(c.tags||[]).includes("投資型客戶")){c.tags=[...(c.tags||[]),"投資型客戶"];await saveClient(clone(c));tagged++;}}}
+  toast(`已匯入 ${j.customers.length} 位客戶（資料日期 ${j.date||""}）；標記投資型客戶 ${tagged} 位`);render()}catch(err){toast("匯入失敗："+(err.message||err))}}
+async function polImport(file){try{
+  const j=JSON.parse(await file.text());
+  if(!j||j.kind!=="stark-policyimport"||!Array.isArray(j.policies))throw new Error("不是永旭保單匯入檔");
+  const norm=s=>String(s||"").toUpperCase().replace(/\s/g,"");
+  const findClient=p=>{const id=norm(p.insuredId);if(id){const h=S.clients.filter(c=>norm(c.idNo)===id);if(h.length)return h[0];}const nm=String(p.insured||"").trim();if(nm){const h=S.clients.filter(c=>String(c.name||"").trim()===nm&&!norm(c.idNo));if(h.length===1)return h[0];const h2=S.clients.filter(c=>String(c.name||"").trim()===nm);if(h2.length===1)return h2[0];}return null;};
+  let added=0,dup=0,newC=0;const touched={},dupList=[],newList=[];
+  for(const p of j.policies){
+    let c=findClient(p);
+    if(!c){c={id:uid(),type:"client",name:p.insured||"",idNo:p.insuredId||"",stage:"已成交",source:"永旭匯入",tags:[],policies:[],logs:[],services:[]};S.clients.push(c);newC++;newList.push(p.insured);}
+    c.policies=c.policies||[];
+    if(!(c.tags||[]).includes("永旭客戶")){c.tags=[...(c.tags||[]),"永旭客戶"];}
+    touched[c.id]=c;
+    if(c.policies.some(x=>String(x.policyNo||"").trim()===String(p.policyNo).trim())){dup++;dupList.push(p.company+" "+p.policyNo+"（"+p.insured+"）");continue;}
+    const FQMAP={"躉":0,"月":1,"季":3,"半年":6,"年":12},lbl=String(p.freqLabel||"").replace(/繳$/,"").trim();
+    const freqV=(lbl in FQMAP)?FQMAP[lbl]:(+p.freq||0);
+    c.policies.push({id:uid(),company:p.company,product:"",type:"壽險",policyNo:p.policyNo,holder:p.holder||p.insured,status:"有效",start:p.start||"",payYears:"",freq:freqV,premium:+p.premium||0,payMethod:"",currency:p.currency||"TWD",sumText:"",beneficiary:"",cov:{},covd:{},rider:false,note:"永旭匯入"+(j.date?" "+j.date:"")+"（商品名稱待補）"});
+    added++;touched[c.id]=c;
+  }
+  for(const id in touched){await saveClient(clone(touched[id]));}
+  lsSave();render();
+  const msg=`永旭保單匯入完成：新增 ${added} 張、跳過重複 ${dup} 張、新建客戶 ${newC} 位；相關客戶已標記「永旭客戶」標籤`;
+  toast(msg);
+  try{console.log("[永旭匯入]",msg);if(dupList.length)console.log("跳過重複：\n"+dupList.join("\n"));if(newList.length)console.log("新建客戶："+newList.join("、"));}catch(e){}
+  alert(msg+(dup?"\n\n跳過重複保單：\n"+dupList.join("\n"):"")+(newC?"\n\n新建客戶："+newList.join("、"):""));
+}catch(err){toast("匯入失敗："+(err.message||err));alert("匯入失敗："+(err.message||err))}}
+function openTour(auto){if(document.getElementById("tourBox"))return;const box=document.createElement("div");box.id="tourBox";document.getElementById("modalRoot").appendChild(box);
+  box.innerHTML=`<div class="mask"><div class="modal" style="max-width:960px"><div class="mh"><b>🎬 史塔克客戶管理系統｜操作說明</b><button class="btn ghost x" data-x>✕</button></div>
+    <div class="mb" style="padding:0;background:#000"><video id="tourVid" src="${TOUR_SRC}" controls playsinline preload="auto" style="width:100%;display:block;max-height:72vh;background:#000"></video></div>
+    <div class="mf">${auto?`<span class="sub" style="margin-right:auto">歡迎加入！之後可在「總覽」右上角再次觀看。</span>`:""}<button class="btn p" data-x>${auto?"開始使用":"關閉"}</button></div></div></div>`;
+  const v=box.querySelector("#tourVid");const close=()=>{try{v.pause()}catch(e){}box.remove()};box.querySelectorAll("[data-x]").forEach(b=>b.onclick=close);v.onended=()=>{if(auto)setTimeout(close,800)};
+  const p=v.play();if(p&&p.catch)p.catch(()=>{v.muted=true;v.play().catch(()=>{})})}
+function maybeAutoTour(u){try{if(!u||S.mode!=="cloud")return;const created=Date.parse((u.metadata&&u.metadata.creationTime)||"");if(!created||created<TOUR_SINCE)return;
+  const k="stark-tour-"+u.uid;if(localStorage.getItem(k)||S.profile.tourSeen)return;localStorage.setItem(k,"1");setTimeout(()=>openTour(true),600);S.profile.tourSeen=Date.now();try{saveProfile()}catch(e){}}catch(e){}}
+/* ========== 小彈窗 ========== */
+function openText(title,text,editable,onOk){
+  const r=document.getElementById("modalRoot");const box=document.createElement("div");
+  box.innerHTML=`<div class="mask"><div class="modal sm"><div class="mh"><b>${esc(title)}</b><button class="btn ghost x" data-x>✕</button></div><div class="mb"><textarea class="inp" rows="10" ${editable?"":"readonly"}>${esc(text)}</textarea></div><div class="mf">${onOk?`<button class="btn p" data-ok>確定</button>`:`<button class="btn a" data-cp>複製</button>`}</div></div></div>`;
+  r.appendChild(box);const ta=box.querySelector("textarea");
+  box.querySelector("[data-x]").onclick=()=>box.remove();
+  const cp=box.querySelector("[data-cp]");if(cp)cp.onclick=()=>{copy(ta.value)};
+  const ok=box.querySelector("[data-ok]");if(ok)ok.onclick=()=>{onOk(ta.value);box.remove()};
+}
+function confirmBox(msg,onYes){
+  const r=document.getElementById("modalRoot");const box=document.createElement("div");
+  box.innerHTML=`<div class="mask"><div class="modal sm"><div class="mb" style="padding-top:24px;white-space:pre-line">${esc(msg)}</div><div class="mf"><button class="btn" data-n>取消</button><button class="btn p" style="background:var(--bad);border-color:var(--bad)" data-y>確定刪除</button></div></div></div>`;
+  r.appendChild(box);box.querySelector("[data-n]").onclick=()=>box.remove();box.querySelector("[data-y]").onclick=()=>{box.remove();onYes()};
+}
+
+function auditWan(t){t=String(t||"").replace(/,/g,"");if(!t)return 0;const mw=t.match(/([\d.]+)\s*萬/);if(mw)return parseFloat(mw[1]);const my=t.match(/([\d.]+)\s*元/);if(my)return parseFloat(my[1])/10000;return 0}
+function runPolicyAudit(){
+  const issues=[];const byNo={};
+  S.clients.forEach(c=>(c.policies||[]).forEach(p=>{const no=String(p.policyNo||"").trim();if(!no)return;const g=byNo[no]=byNo[no]||{clients:new Set(),cos:new Set(),items:[]};g.clients.add(c.id);if(String(p.company||"").trim())g.cos.add(String(p.company).trim());g.items.push({c,p})}));
+  const add=(c,p,msg,sev,fix)=>issues.push({cid:c.id,pid:p.id,cname:c.name||"(無名)",no:p.policyNo||"",product:p.product||"(無商品名)",msg,sev:sev||2,fix:fix||""});
+  const tdy=ds(today());
+  S.clients.forEach(c=>(c.policies||[]).filter(active).forEach(p=>{
+    const prod=String(p.product||"").trim();
+    if(!prod)add(c,p,"商品名稱空白（待補）",2,"prod");
+    if(!String(p.sumText||"").trim()&&!Object.values(p.cov||{}).some(v=>num(v)>0)&&!/豁免/.test(prod))add(c,p,"保額空白",3);
+    if(!p.start)add(c,p,"投保日期空白",3);else if(p.start>tdy)add(c,p,"投保日期在未來："+p.start,2);
+    const w=auditWan(p.sumText);
+    if(p.type==="醫療"&&w>=300)add(c,p,"醫療保額異常大："+p.sumText+"（醫療保額少見逾 300 萬，疑數字誤植）",2);
+    if(p.type==="意外"&&/醫療|限額/.test(prod)&&w>=20)add(c,p,"傷害醫療保額偏高："+p.sumText+"（通常≤10萬，疑匯入錯誤）",1);
+  }));
+  const famOf={};S.clients.forEach(c=>{famOf[c.id]=String(c.family||"").trim()});
+  Object.entries(byNo).forEach(([no,g])=>{
+    if(g.cos.size>1){const it=g.items[0];add(it.c,it.p,"同一保單號出現多家保險公司："+[...g.cos].join("、"),1)}
+    if(g.clients.size>1){const fams=new Set([...g.clients].map(id=>famOf[id]||("__"+id)));if(fams.size>1){const it=g.items[0];add(it.c,it.p,"保單號重複，跨 "+g.clients.size+" 位不同家庭客戶（疑匯入重號，家庭共用件不列入）",2)}}
+  });
+  const seen=new Set();const uniq=issues.filter(x=>{const k=x.cid+"|"+x.no+"|"+x.msg;if(seen.has(k))return false;seen.add(k);return true});
+  uniq.sort((a,b)=>a.sev-b.sev);
+  const sevTag={1:'<span class="tag" style="background:#fdecea;color:#c0392b">重要</span>',2:'<span class="tag" style="background:#fff5e0;color:#9a6a00">建議</span>',3:'<span class="tag">提醒</span>'};
+  const pnames=[...new Set(S.products.map(x=>x&&x.name).filter(Boolean).concat(S.clients.flatMap(c=>(c.policies||[]).map(p=>String(p.product||"").trim())).filter(Boolean)))].sort((a,b)=>a.localeCompare(b,"zh-Hant"));
+  const blankN=uniq.filter(x=>x.fix==="prod").length;
+  const rowCtrl=x=>x.fix==="prod"
+    ?`<div class="row" style="gap:6px;white-space:nowrap"><input class="inp" list="auditProd" placeholder="輸入商品名稱" style="width:170px;padding:5px 8px;font-size:13px"><button class="btn sm p" data-fixprod="${esc(x.cid)}|${esc(x.pid)}">儲存</button></div>`
+    :`<button class="btn sm" data-open="${esc(x.cid)}" style="white-space:nowrap">開啟 ›</button>`;
+  const r=document.getElementById("modalRoot");const box=document.createElement("div");
+  box.innerHTML=`<div class="mask"><div class="modal" style="max-width:880px;width:94%"><div class="mh"><b>🩺 保單資料健檢（${uniq.length} 項）</b><button class="btn ghost x" data-x>✕</button></div><div class="mb" style="max-height:72vh;overflow:auto"><datalist id="auditProd">${pnames.map(n=>`<option value="${esc(n)}">`).join("")}</datalist>${uniq.length?`<div class="hint" style="margin-bottom:10px">掃描全系統 ${S.clients.length} 位客戶的有效保單，列出疑似匯入或資料錯誤。${blankN?"其中 <b>"+blankN+"</b> 筆商品名稱空白，可在右側直接輸入補上（有自動提示）；其餘點「開啟」修正。":"點「開啟」可直接修正。"}</div>`+uniq.map(x=>`<div class="row" style="justify-content:space-between;gap:10px;padding:8px 2px;border-bottom:1px solid var(--line)"><div style="min-width:0"><div>${sevTag[x.sev]||""} <b>${esc(x.cname)}</b> <span class="sub mono">${esc(x.no)}</span></div><div class="sub">${esc(x.product)} — ${esc(x.msg)}</div></div>${rowCtrl(x)}</div>`).join(""):`<div class="empty"><b>太好了，沒有發現明顯問題 🎉</b>已掃描 ${S.clients.length} 位客戶。</div>`}</div></div></div>`;
+  r.appendChild(box);box.querySelector("[data-x]").onclick=()=>box.remove();
+  box.querySelectorAll("[data-open]").forEach(b=>b.onclick=()=>{box.remove();openClient(b.dataset.open,"pol")});
+  box.querySelectorAll("[data-fixprod]").forEach(b=>b.onclick=async()=>{
+    const wrap=b.closest(".row");const inp=wrap.querySelector("input");const val=(inp.value||"").trim();if(!val){inp.focus();return}
+    const [cid,pid]=b.dataset.fixprod.split("|");const c=S.clients.find(x=>x.id===cid);if(!c)return;const p=(c.policies||[]).find(x=>x.id===pid);if(!p)return;
+    p.product=val;if(typeof typeOf==="function"){const t=typeOf(val);if(t&&t!=="其他"&&(!p.type||p.type==="壽險"))p.type=t}
+    b.disabled=true;inp.disabled=true;b.textContent="已補 ✓";b.classList.remove("p");const issueRow=wrap.parentElement;if(issueRow)issueRow.style.opacity=".55";
+    try{await saveClient(c);toast("已補上："+val)}catch(e){b.disabled=false;inp.disabled=false;b.textContent="儲存";toast("儲存失敗，請重試")}
+  });
+}
+/* ========== 匯出 ========== */
+function csv(rows){return rows.map(r=>r.map(v=>{v=String(v==null?"":v);return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}).join(",")).join("\n")}
+function exportCsv(){copy(csv([["姓名","身分證字號","性別","生日","年齡","手機","LINE","Email","通訊地址","戶籍地址","職業","年收入(萬)","家庭","身分","階段","來源","標籤","上次聯絡","下次追蹤","有效保單數","年化保費","備註"]].concat(S.clients.map(c=>[c.name,c.idNo,c.gender,c.birthday,age(c.birthday),c.phone,c.line,c.email,c.address,c.address2,c.job,c.income,c.family,c.relation,c.stage,c.source,(c.tags||[]).join("、"),c.lastContact,c.nextFollow,(c.policies||[]).filter(active).length,Math.round(annualSum(c)),c.notes]))))}
+function exportPol(){const h=["客戶","保險公司","商品","險種","保單號","要保人","狀態","生效日","繳費年期","繳別","每期保費","年化保費","繳費方式"].concat(COV.map(x=>x.n+"("+x.u+")"));copy(csv([h].concat(S.clients.flatMap(c=>(c.policies||[]).map(p=>[c.name,p.company,p.product,p.type,p.policyNo,p.holder,p.status,p.start,p.payYears,FREQ[fq(p)],p.premium,Math.round(annual(p)),p.payMethod].concat(COV.map(x=>(p.cov||{})[x.k]||"")))))))}
+function exportJson(){openText("完整備份（請複製後存成文字檔）",JSON.stringify({v:1,exported:new Date().toISOString(),profile:S.profile,clients:S.clients,products:S.products}))}
+function importJson(){openText("貼上 JSON 備份內容（同 ID 客戶會被覆蓋）","",true,async t=>{
+  try{const j=JSON.parse(t);const cs=j.clients||[];for(const c of cs){if(!c.id)c.id=uid();await saveClient(c)}for(const x of (j.products||[])){if(!x.id)x.id=uid();await saveProduct(x)}if(j.profile){S.profile=Object.assign(clone(DEF_PROFILE),j.profile);await saveProfile()}toast("已匯入 "+cs.length+" 位客戶"+((j.products||[]).length?"、"+j.products.length+" 個商品":""))}catch(e){toast("格式錯誤，無法匯入")}
+})}
+async function demo(){
+  const y=today().getFullYear();const m=today().getMonth();const d2=(mm,dd)=>ds(new Date(y,mm,dd));const L=n=>ds(new Date(Date.now()-n*86400000));
+  const pid=()=>"p"+Math.random().toString(36).slice(2,8);
+  const cs=[
+    {id:uid(),name:"示範-王大明",gender:"男",birthday:ds(new Date(y-42,m,today().getDate()+5)),phone:"0912-000-111",job:"科技業主管",income:180,family:"示範王家",relation:"本人/戶長",stage:"已成交",source:"轉介紹",tags:["VIP","高資產"],lastContact:L(20),nextFollow:L(-3),followNote:"送家庭保障建議書",
+      policies:[{id:pid(),company:"示範人壽",product:"終身壽險",type:"壽險",start:d2(m,today().getDate()+10).replace(/^\d{4}/,y-8),payYears:20,freq:12,premium:52000,payMethod:"信用卡",status:"有效",cov:{life:300}},{id:pid(),company:"示範人壽",product:"實支實付醫療",type:"醫療",start:(y-3)+"-01-15",payYears:0,freq:12,premium:9800,status:"有效",cov:{med:15,hosp:2000}}],logs:[{id:pid(),date:L(20),type:"面談",content:"討論孩子教育金規劃"}],services:[]},
+    {id:uid(),name:"示範-林小美",gender:"女",birthday:ds(new Date(y-39,m,today().getDate()+12)),phone:"0922-000-222",job:"老師",family:"示範王家",relation:"配偶",stage:"已成交",tags:["新手爸媽"],lastContact:L(20),
+      policies:[{id:pid(),company:"示範人壽",product:"重大傷病險",type:"重疾/重大傷病",start:(y-2)+"-"+String(m+1).padStart(2,"0")+"-25",payYears:20,freq:1,premium:1650,payMethod:"銀行轉帳",status:"有效",cov:{ci:50,cancer:30}}],logs:[],services:[{id:pid(),date:L(5),type:"理賠申請",status:"待補件",note:"住院收據已收，待補診斷書"}]},
+    {id:uid(),name:"示範-陳志豪",gender:"男",birthday:(y-31)+"-03-08",phone:"0933-000-333",job:"業務",income:70,stage:"洽談中",source:"社群",tags:["IG粉絲"],lastContact:L(120),nextFollow:L(-10),followNote:"報價意外險",policies:[],logs:[],services:[]}
+  ];
+  for(const c of cs)await saveClient(c);toast("已載入 3 位示範客戶（名字有「示範-」，可隨時刪除）");
+}
