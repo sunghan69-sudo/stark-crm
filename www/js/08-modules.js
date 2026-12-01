@@ -108,7 +108,7 @@ function ivrDonut(fs){const R=70,r=44,C=90;let a=-Math.PI/2,out="";fs.forEach((f
   out+=(fs.length===1||f.pct>=0.9999)?`<circle cx="${C}" cy="${C}" r="${(R+r)/2}" fill="none" stroke="${IVR_PAL[i%IVR_PAL.length]}" stroke-width="${R-r}"/>`:`<path d="M${x1},${y1}A${R},${R} 0 ${large} 1 ${x2},${y2}L${x3},${y3}A${r},${r} 0 ${large} 0 ${x4},${y4}Z" fill="${IVR_PAL[i%IVR_PAL.length]}"/>`;a=a2});
   return `<svg width="180" height="180" viewBox="0 0 180 180" role="img" aria-label="標的配置比例">${out}<text x="90" y="86" text-anchor="middle" font-size="12" fill="#5E6B78">${fs.length} 檔標的</text><text x="90" y="104" text-anchor="middle" font-size="12" fill="#5E6B78">配置比例</text></svg>`}
 function invReportHtml(groups,date){const mm=m=>{const p=String(m).split("/");return p.length>1?"民國 "+p[0]+" 年 "+(+p[1])+" 月":m};
-  if(!groups.length)return `<div class="sub">尚無投入資料</div>`;
+  groups=groups||[];if(!groups.length)return `<div class="sub">尚無投入資料</div>`;
   return `<div class="ivr">${groups.map(g=>{const u=g.usd;const unit=u?"美元":"元";
     let h=`<h3>${esc(g.ccy)}帳戶</h3><div class="sheet"><div class="tiles">
       <div class="tile"><span>① 總投入</span><b>${invN(g.inv,u)}</b><span>${unit}</span></div>
@@ -116,7 +116,7 @@ function invReportHtml(groups,date){const mm=m=>{const p=String(m).split("/");re
       <div class="tile"><span>③ 累計已領配息</span><b>${invN(g.dist,u)}</b><span>${unit}</span></div>
       <div class="tile"><span>④ 投報率（含已領配息）</span><b class="${g.roi>0?"up":g.roi<0?"dn":""}">${ivrPf(g.roi)}</b><span>（現值＋已領配息－總投入）÷ 總投入</span></div></div>`;
     if(g.funds&&g.funds.length)h+=`<div class="ccyh">⑤ 標的現況<small>依目前現值的配置比例</small></div><div class="donut">${ivrDonut(g.funds)}</div><div class="fl">${g.funds.map((f,i)=>`<div class="f"><span class="sw" style="background:${IVR_PAL[i%IVR_PAL.length]}"></span><span>${esc(f.name)}</span><span class="pc">${(f.pct*100).toFixed(1)}%</span><span class="rt ${f.ret>0?"up":f.ret<0?"dn":""}">${ivrPf(f.ret)}</span></div>`).join("")}</div><div class="ft">右側百分比為各標的帳面報酬率（不含已領配息），紅色為正、綠色為負。</div>`;
-    if(g.recent&&g.recent.length)h+=`<div class="ccyh">⑥ 近三期配息<small>已入帳的配息，含現金給付與再投入</small></div><div class="dv">${g.recent.map(r=>`<div class="pm"><span>${esc(mm(r.m))}</span><b>${invN(r.total,u)} ${unit}</b></div>${r.items.map(d=>`<div class="it"><span>${esc(d.name)}</span><span class="n">${invN(d.amt,u)}</span><small>配息基準日 ${esc(d.date)}${d.cash>0&&d.rein>0?"・現金 "+invN(d.cash,u)+"、再投入 "+invN(d.rein,u):d.rein>0?"・再投入":d.cash>0?"・現金給付":""}</small></div>`).join("")}`).join("")}</div>`;
+    if(g.recent&&g.recent.length)h+=`<div class="ccyh">⑥ 近三期配息<small>已入帳的配息，含現金給付與再投入</small></div><div class="dv">${g.recent.map(r=>`<div class="pm"><span>${esc(mm(r.m))}</span><b>${invN(r.total,u)} ${unit}</b></div>${(r.items||[]).map(d=>`<div class="it"><span>${esc(d.name)}</span><span class="n">${invN(d.amt,u)}</span><small>配息基準日 ${esc(d.date)}${d.cash>0&&d.rein>0?"・現金 "+invN(d.cash,u)+"、再投入 "+invN(d.rein,u):d.rein>0?"・再投入":d.cash>0?"・現金給付":""}</small></div>`).join("")}`).join("")}</div>`;
     return h+`</div>`}).join("")}<div class="ft">依保險公司提供的 ${esc(date||"")} 資料整理；客戶收到的分享頁內容與此相同。</div></div>`}
 function vInv(){if(!canInv())return vDash();const R=S.invReport;
   const imp=`<label class="btn a" style="cursor:pointer">📥 匯入報表資料<input type="file" id="invFile" accept=".json,application/json" style="display:none"></label>`;

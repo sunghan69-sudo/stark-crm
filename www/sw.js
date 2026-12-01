@@ -1,4 +1,4 @@
-const CACHE="stark-crm-v98";
+const CACHE="stark-crm-v99";
 const ASSETS=["./","./index.html","./css/app.css?v=97","./js/01-core.js?v=97","./js/02-store.js?v=97","./js/03-views.js?v=97","./js/04-client.js?v=97","./js/05-products.js?v=97","./js/06-report.js?v=97","./js/07-import.js?v=97","./js/08-modules.js?v=97","./js/09-boot.js?v=97","./manifest.webmanifest","./firebase-config.js","./vendor/firebase-app-compat.js","./vendor/firebase-auth-compat.js","./vendor/firebase-firestore-compat.js","./vendor/stark-ai.js","./vendor/jspdf.umd.min.js","./vendor/html2canvas.min.js","./icons/icon-192.png","./icons/icon-512.png"];
 self.addEventListener("install",e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS)).then(()=>self.skipWaiting()))});
 self.addEventListener("activate",e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
