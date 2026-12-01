@@ -226,3 +226,88 @@ async function demo(){
   ];
   for(const c of cs)await saveClient(c);toast("已載入 3 位示範客戶（名字有「示範-」，可隨時刪除）");
 }
+
+/* ========== 健檢分享（透過電子名片傳給客戶）==========
+   流程：健檢報表旁按「📤 分享健檢」→ 勾家人、選期限 → 產生 6 位數查看碼 →
+   快照用查看碼加密（PBKDF2＋AES-GCM）存到 shares/{id}（雲端只有密文）→
+   「用電子名片傳送」開業務自己的 LINE 電子名片（LIFF）跳出分享卡片；查看碼另外傳。
+   客戶在 card/r/?id= 輸入查看碼才看得到；到期或撤銷就失效；客戶開啟會回寫 viewCount/lastView。 */
+const SHARE_VIEW="https://sunghan69-sudo.github.io/card/r/";
+const ECARDS={
+  "sunghan69@gmail.com":{name:"蔡松翰",title:"資深副總",org:"永旭保經",badge:"MDRT",phone:"0987734588",line:"https://line.me/ti/p/mkIp6Tcj-s",liff:"2012764589-B07h9e5m",color:"#16324F"},
+  "maples0212@gmail.com":{name:"游淑雯",title:"資深協理",org:"永旭保經 曜盛事業部",badge:"MDRT COT",phone:"0912683157",line:"https://line.me/ti/p/uAJ7HF0f-n",liff:"2012890544-2yfdGjoz",color:"#0E5C8F"},
+  "maples0212@yahoo.com.tw":{name:"游淑雯",title:"資深協理",org:"永旭保經 曜盛事業部",badge:"MDRT COT",phone:"0912683157",line:"https://line.me/ti/p/uAJ7HF0f-n",liff:"2012890544-2yfdGjoz",color:"#0E5C8F"}
+};
+function shareCard(){const e=String(S.email||"").toLowerCase();const P=S.profile||{};return ECARDS[e]||{name:P.agent||"",title:P.title||"",org:P.company||"",badge:"",phone:P.phone||"",line:P.line||"",liff:"",color:"#16324F"}}
+const SHARE_CATS=["長期照顧","重大疾病／重大傷病","失能","住院","手術","實支實付","意外","壽險／其他"];
+const SHARE_TAG=["長照","重疾","失能","住院","手術","實支","意外","其他"];
+function shareCat(p){const n=String(p.product||""),t=String(p.type||"");
+  if(/傷害|意外|骨力|平安|骨折/.test(n)&&!/重大傷病/.test(n))return 6;
+  const x=matchProduct(p);const ks=((x&&x.rules)||[]).filter(r=>r.mode).map(r=>String(r.key||""));const has=re=>ks.some(k=>re.test(k));
+  if(has(/^l_/)||/長期照顧|長照/.test(n))return 0;
+  if(has(/^(c_|k_)/)||/重大|重疾|癌/.test(n+t))return 1;
+  if(/失能/.test(n+t))return 2;
+  if(has(/^r_(misc|room)/)||/實支|自負額|費用|限額/.test(n))return 5;
+  if(ks.length&&ks.every(k=>/^o_/.test(k))||(!ks.length&&/手術/.test(n)))return 4;
+  if(has(/^i_/)||/住院|醫療|日額/.test(n)||/醫療/.test(t))return 3;
+  if(/意外/.test(t))return 6;
+  return 7}
+const SHARE_ROWS=[["長期照顧",["l_year","l_svc","l_once","l_sp"]],["重大傷病",["c_major","c_ci","c_cisp","c_sp","c_mild"]],["失能扶助",["x_month","x_year","x_acc","x_accd","x_care"]],["住院醫療",["i_hosp","i_icu","i_disc","i_opd"]],["手術",["o_in","o_opd","o_proc","o_major"]],["實支實付",["r_misc","r_misc10","r_misc20","r_room","r_room2","r_room1","r_opd","r_opd10"]],["癌症",["k_first","k_hosp","k_chemo","k_rad","k_cr","k_tgt"]],["意外",["a_hosp","r_inj","a_frac","d_acc"]],["身故",["d_gen"]]];
+function shareLabelOf(k){for(const g of COVD)for(const it of g[1])if(it[0]===k)return it[1];return k}
+function shareSnapMember(c,withPrem){const Y0=today().getFullYear();const act=(c.policies||[]).filter(active);const gs=policyGroups(act);
+  const val=k=>{try{const p=covParts(c,k);return String(p&&p.num||"").trim()}catch(e){return ""}};
+  const rows=SHARE_ROWS.map(([cat,keys])=>{const vs=keys.map(k=>({k,v:val(k)})).filter(x=>x.v);return {cat,head:vs[0]?vs[0].v:"",headL:vs[0]?shareLabelOf(vs[0].k):"",detail:vs.slice(1,4).map(x=>shareLabelOf(x.k)+" "+x.v),st:vs.length?"ok":"none"}});
+  const ci=rows.find(r=>r.cat==="重大傷病"),ca=rows.find(r=>r.cat==="癌症");if(ca&&ca.st==="none"&&ci&&ci.st==="ok"){ca.st="look";ca.note="目前靠重大傷病一次給付，沒有癌症住院、化療的分次給付"}
+  const premNow=Math.round(gs.reduce((a,g)=>a+premGroupY(c,g.items,Y0,true),0));
+  let prem=[];if(withPrem){const a0=age(c.birthday);const n=a0===""?40:Math.max(10,Math.min(80-a0,75));for(let i=0;i<=n;i++){const Y=Y0+i;prem.push([a0===""?i:a0+i,Math.round(gs.reduce((a,g)=>a+premGroupY(c,g.items,Y,true),0))])}while(prem.length>1&&!prem[prem.length-1][1])prem.pop()}
+  const yr=p=>Math.round(annual(p));const it=p=>({n:stripCode(String(p.product||"").replace(/^[（(][^)）]*[)）]/,"")),amt:sumLabel(p)||"",start:p.start||"",py:num(p.payYears)||"",prem:yr(p),co:coShort?coShort(polCo(p)):polCo(p)});
+  const pols=SHARE_CATS.map(()=>[]);gs.forEach(g=>{const main=g.items.find(x=>!x.rider)||g.items[0];const cat=shareCat(main);pols[cat].push({main:it(main),riders:g.items.filter(x=>x!==main).map(r=>Object.assign(it(r),{tag:SHARE_TAG[shareCat(r)]}))})});
+  return {name:c.name||"",age:age(c.birthday),gender:c.gender||"",nMain:gs.length,nItem:act.length,premNow,rows,prem,pols:pols.map((l,i)=>({cat:SHARE_CATS[i],list:l}))}}
+function b64e(u8){let s="";for(let i=0;i<u8.length;i+=0x8000)s+=String.fromCharCode.apply(null,u8.subarray(i,i+0x8000));return btoa(s)}
+async function shareEncrypt(obj,code){const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));const iter=210000;
+  const base=await crypto.subtle.importKey("raw",new TextEncoder().encode(code),"PBKDF2",false,["deriveKey"]);
+  const key=await crypto.subtle.deriveKey({name:"PBKDF2",salt,iterations:iter,hash:"SHA-256"},base,{name:"AES-GCM",length:256},false,["encrypt"]);
+  const ct=new Uint8Array(await crypto.subtle.encrypt({name:"AES-GCM",iv},key,new TextEncoder().encode(JSON.stringify(obj))));
+  return {ct:b64e(ct),iv:b64e(iv),salt:b64e(salt),iter}}
+function shareRandId(){const a="ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";const r=crypto.getRandomValues(new Uint8Array(22));return [...r].map(x=>a[x%a.length]).join("")}
+function shareCode(){const r=crypto.getRandomValues(new Uint32Array(1))[0]%1000000;return String(r).padStart(6,"0")}
+function shareSendUrl(id,label){const k=shareCard();const u=SHARE_VIEW+"?id="+id;if(k.liff)return "https://liff.line.me/"+k.liff+"?rpt="+encodeURIComponent(id)+"&n="+encodeURIComponent(label);return lineUrl(label+" 的保障健檢："+u)}
+function shareCodeMsg(code,exp){return `您好，這是保障健檢的查看碼：${code}\n（${exp} 前有效，請勿轉傳）`}
+async function openShareDialog(c){if(S.mode!=="cloud"){toast("分享功能需要雲端模式");return}
+  const fam=c.family?S.clients.filter(x=>x.family===c.family):[];const all=[c].concat(fam.filter(x=>x.id!==c.id));
+  const box=document.createElement("div");
+  box.innerHTML=`<div class="mask"><div class="modal sm"><div class="mh"><b>📤 分享健檢給客戶</b><button class="btn ghost x" data-x>✕</button></div><div class="mb" id="shBody">
+    <div class="hint" style="margin-bottom:10px">客戶會收到你的電子名片卡片，輸入 6 位數查看碼才能看到。身分證字號、保單號碼不會出現。</div>
+    ${all.length>1?`<div style="margin-bottom:10px"><b>要放哪幾位家人</b>${all.map(x=>`<label style="display:block;margin:4px 0"><input type="checkbox" value="${x.id}" ${x.id===c.id?"checked":""}> ${esc(x.name)}${x.relation?`（${esc(relName?relName(x):x.relation)}）`:""}</label>`).join("")}</div>`:""}
+    <label style="display:block;margin-bottom:8px">有效期限 <select class="inp" id="shDays" style="width:auto;display:inline-block"><option value="7">7 天</option><option value="30" selected>30 天</option><option value="90">90 天</option></select></label>
+    <label style="display:block;margin-bottom:12px"><input type="checkbox" id="shPrem" checked> 附上未來每年保費走勢</label>
+    <button class="btn p" id="shGo" style="width:100%">產生分享連結與查看碼</button>
+    <div id="shList" style="margin-top:16px"></div></div></div></div>`;
+  document.getElementById("modalRoot").appendChild(box);box.querySelector("[data-x]").onclick=()=>box.remove();
+  const listEl=box.querySelector("#shList");
+  const loadList=async()=>{try{const snap=await FB.fs.collection("users").doc(S.uid).collection("shares").where("clientId","==",c.id).get();const rows=snap.docs.map(d=>Object.assign({id:d.id},d.data())).sort((a,b)=>(b.created||0)-(a.created||0));if(!rows.length){listEl.innerHTML="";return}
+      const pub={};await Promise.all(rows.map(async r=>{try{const d=await FB.fs.collection("shares").doc(r.id).get();if(d.exists)pub[r.id]=d.data()}catch(e){}}));
+      listEl.innerHTML=`<b>已分享紀錄</b>`+rows.map(r=>{const p=pub[r.id]||{};const exp=new Date(r.expires||0);const dead=p.revoked||exp<new Date();const lv=p.lastView&&p.lastView.toDate?p.lastView.toDate():null;
+        return `<div style="border-top:1px solid var(--line);padding:8px 0;font-size:13px"><div>${esc(ds(new Date(r.created||0)))}・${esc((r.members||[]).join("、"))}　<b>${dead?"已失效":"有效至 "+esc(ds(exp))}</b></div><div class="sub">查看碼 ${esc(r.code||"")}・開啟 ${p.viewCount||0} 次${lv?"・最後 "+esc(ds(lv))+" "+String(lv.getHours()).padStart(2,"0")+":"+String(lv.getMinutes()).padStart(2,"0"):""}</div>${dead?"":`<div style="margin-top:4px;display:flex;gap:6px;flex-wrap:wrap"><button class="btn sm" data-shsend="${r.id}" data-label="${esc(r.label||"")}">用電子名片傳送</button><button class="btn sm" data-shcode="${esc(r.code||"")}" data-exp="${esc(ds(exp))}">複製查看碼訊息</button><button class="btn sm ghost" data-shrev="${r.id}">撤銷</button></div>`}</div>`}).join("");
+    }catch(e){listEl.innerHTML=`<div class="sub">讀不到分享紀錄：${esc(e.message||e)}</div>`}};
+  listEl.onclick=async ev=>{const b=ev.target.closest("button");if(!b)return;
+    if(b.dataset.shsend){window.open(shareSendUrl(b.dataset.shsend,b.dataset.label),"_blank");return}
+    if(b.dataset.shcode){copy(shareCodeMsg(b.dataset.shcode,b.dataset.exp));return}
+    if(b.dataset.shrev){try{await FB.fs.collection("shares").doc(b.dataset.shrev).update({revoked:true});toast("已撤銷，客戶的連結立即失效");loadList()}catch(e){toast("撤銷失敗："+(e.message||e))}}};
+  loadList();
+  box.querySelector("#shGo").onclick=async()=>{const cbs=[...box.querySelectorAll('#shBody input[type=checkbox][value]')];const mem=all.length>1?all.filter(x=>cbs.some(b=>b.checked&&b.value===x.id)):[c];if(!mem.length){toast("請至少勾選一位家人");return}
+    const days=+box.querySelector("#shDays").value||30,withPrem=box.querySelector("#shPrem").checked;const go=box.querySelector("#shGo");go.disabled=true;go.textContent="整理資料、加密中…";
+    try{const card=shareCard();const created=Date.now(),expires=created+days*864e5;const label=mem.length>1?(mem[0].name+" 等 "+mem.length+" 位家人"):mem[0].name;
+      const snap={v:1,created,expires,label,agent:card,members:mem.map(m=>shareSnapMember(m,withPrem))};
+      const code=shareCode(),id=shareRandId();const enc=await shareEncrypt(snap,code);
+      await FB.fs.collection("shares").doc(id).set(Object.assign({owner:S.uid,created:firebase.firestore.FieldValue.serverTimestamp(),expires:firebase.firestore.Timestamp.fromMillis(expires),revoked:false,viewCount:0},enc));
+      await FB.fs.collection("users").doc(S.uid).collection("shares").doc(id).set({clientId:c.id,label,members:mem.map(m=>m.name),code,created,expires});
+      const expS=ds(new Date(expires));
+      box.querySelector("#shBody").innerHTML=`<div style="text-align:center;padding:6px 0 4px"><div class="sub">查看碼（請另外傳給客戶）</div><div class="num" style="font-size:40px;font-weight:800;letter-spacing:6px;color:var(--pri)">${code}</div><div class="sub">${esc(label)}・${esc(expS)} 前有效</div></div>
+        <div style="display:grid;gap:8px;margin-top:12px"><button class="btn p" id="shSend">① 用電子名片傳送卡片</button><button class="btn" id="shCopy">② 複製查看碼訊息</button><button class="btn ghost" id="shLink">複製連結（備用）</button></div>
+        <div class="hint" style="margin-top:10px">${card.liff?"按①會打開你的 LINE 電子名片，選好客戶就送出健檢卡片；再按②把查看碼另外傳給他。":"你的帳號還沒設定電子名片，①會改用 LINE 文字分享連結。"}</div><div id="shList" style="margin-top:16px"></div>`;
+      box.querySelector("#shSend").onclick=()=>window.open(shareSendUrl(id,label),"_blank");
+      box.querySelector("#shCopy").onclick=()=>copy(shareCodeMsg(code,expS));
+      box.querySelector("#shLink").onclick=()=>copy(SHARE_VIEW+"?id="+id);
+    }catch(e){console.warn("share",e);go.disabled=false;go.textContent="產生分享連結與查看碼";toast("分享失敗："+(e.message||e))}};
+}

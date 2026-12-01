@@ -77,5 +77,25 @@ service cloud.firestore {
         && request.resource.data.active == true;
       allow update, delete: if isAdmin();
     }
+
+    // 健檢分享：雲端只存「用查看碼加密的密文」；知道連結的人只能讀到未過期、未撤銷的密文，
+    // 沒有查看碼解不開。客戶開啟時只能把 viewCount +1、lastView 設成現在；其他欄位只有建立者能改。
+    match /shares/{id} {
+      allow get: if (request.auth != null && resource.data.owner == request.auth.uid)
+        || (resource.data.revoked == false && resource.data.expires > request.time);
+      allow list: if request.auth != null && resource.data.owner == request.auth.uid;
+      allow create: if request.auth != null && (isAdmin() || isMember(request.auth.uid))
+        && request.resource.data.owner == request.auth.uid
+        && request.resource.data.viewCount == 0 && request.resource.data.revoked == false
+        && request.resource.data.keys().hasOnly(['owner','created','expires','revoked','viewCount','ct','iv','salt','iter'])
+        && request.resource.data.ct.size() < 900000;
+      allow update: if (request.auth != null && resource.data.owner == request.auth.uid
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['revoked']))
+        || (resource.data.revoked == false && resource.data.expires > request.time
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['viewCount','lastView'])
+            && request.resource.data.viewCount == resource.data.viewCount + 1
+            && request.resource.data.lastView == request.time);
+      allow delete: if request.auth != null && resource.data.owner == request.auth.uid;
+    }
   }
 }

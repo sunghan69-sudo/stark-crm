@@ -85,7 +85,7 @@ function mInfo(){
 function mPol(){
   const c=M.c;if(M.editPol)return polForm(M.editPol);
   const ps=c.policies||[];
-  return `<div class="row" style="margin-bottom:6px"><span class="sub">有效保單 ${policyGroups(ps.filter(active)).length} 張（${ps.filter(active).length} 項）・年化保費 ${fmt(annualSum(c))} 元</span><span class="sp"></span><button class="btn" data-act="report">📄 健檢報表</button><button class="btn a" data-act="scanPol">📷 拍照／PDF 匯入</button><button class="btn p" data-act="newPol">＋ 新增</button></div>
+  return `<div class="row" style="margin-bottom:6px"><span class="sub">有效保單 ${policyGroups(ps.filter(active)).length} 張（${ps.filter(active).length} 項）・年化保費 ${fmt(annualSum(c))} 元</span><span class="sp"></span><button class="btn" data-act="report">📄 健檢報表</button><button class="btn" data-act="shareRpt">📤 分享健檢</button><button class="btn a" data-act="scanPol">📷 拍照／PDF 匯入</button><button class="btn p" data-act="newPol">＋ 新增</button></div>
   ${ps.length?`<div class="insh"><span>被保險人:</span><b>${esc(c.name)}</b>${c.gender?`<span>${c.gender==="女"?"小姐":"先生"}</span>`:""}${c.birthday?`<span>🎂 ${esc(rocBirth(c.birthday))}</span>`:""}<span class="hint" style="margin-left:auto">點任一列可編輯</span></div>`+byCompany(ps).map(x=>`<div class="cohd">${coBadge(x.co,30)}<b>${esc(x.co)}</b><span class="sub">${policyGroups(x.items.filter(active)).length} 張有效</span></div>`+sheetHtml(c,x.items)).join(""):`<div class="empty"><b>尚無保單</b>按「📷 拍照匯入」拍下保單整理表，系統會自動辨識並填入；也可以按「＋ 新增」手動輸入。</div>`}`;
 }
 function polForm(p){
