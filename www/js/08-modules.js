@@ -112,7 +112,7 @@ function vInv(){if(!canInv())return vDash();const R=S.invReport;
   return head+`<div class="card"><input class="inp" id="invQ" placeholder="搜尋客戶姓名、ID 或保單號碼" value="${esc(invQ)}"></div>
   ${list.map(cu=>{const mt=invMatch(cu);return `<details class="card" style="padding:0"><summary style="cursor:pointer;padding:14px 16px;list-style:none"><div class="row" style="justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px"><div style="display:flex;align-items:center;flex-wrap:wrap;gap:6px"><b style="font-size:18px">${esc(cu.name)}</b> <span class="sub mono" style="font-size:13px">${esc(cu.id)}</span> <span class="tag">${(cu.policies||[]).length} 張保單</span>${mt.length?mt.map(c=>`<span class="tag g" style="display:inline-flex;align-items:center;gap:5px">CRM：${esc(c.name)}<span data-act="invExcl" data-cu="${esc(cu.id)}" data-cid="${esc(c.id)}" title="移除這個對應" style="cursor:pointer;font-weight:bold;opacity:.55;padding:0 2px">✕</span></span>`).join(""):`<span class="tag">CRM 未對應</span>`}</div><span class="sub" style="font-size:12px;white-space:nowrap">明細 ▾</span></div><div style="margin-top:10px;overflow-x:auto">${sumRow(cu)}</div></summary>
   <div style="padding:0 16px 14px">${mt.length?`<div class="row" style="gap:8px;margin-bottom:6px;align-items:center">${mt.map(c=>`<button class="btn sm ghost" data-act="openClient" data-id="${c.id}" data-tab="pol">開啟 ${esc(c.name)} 客戶資料 ›</button>`).join("")}${(S.invExclude||[]).some(k=>k.startsWith(String(cu.id)+"|"))?`<button class="btn sm ghost" data-act="invIncl" data-cu="${esc(cu.id)}" style="color:#0f7c8a">↩ 還原已移除的對應</button>`:""}</div>`:`${(S.invExclude||[]).some(k=>k.startsWith(String(cu.id)+"|"))?`<div class="row" style="margin-bottom:6px"><button class="btn sm ghost" data-act="invIncl" data-cu="${esc(cu.id)}" style="color:#0f7c8a">↩ 還原已移除的對應</button></div>`:""}`}
-  ${(cu.policies||[]).map(p=>invPolicy(p,R)).join("")}</div></details>`}).join("")||`<div class="card empty"><b>找不到符合的客戶</b></div>`}
+  <div class="row" style="margin:4px 0 8px"><button class="btn sm" data-act="invShare" data-cu="${esc(cu.id)}">📤 分享投資帳戶報告給客戶</button></div>${(cu.policies||[]).map(p=>invPolicy(p,R)).join("")}</div></details>`}).join("")||`<div class="card empty"><b>找不到符合的客戶</b></div>`}
   <div class="hint">投入金額＝新契約投入＋續期保費實際進入投資帳戶的淨額（已扣保費費用）。原本單位數＝安聯「申購單位數餘額」；目前單位數含配息再投入。每月配息依配息基準日月份歸屬，含現金給付與再投入。CRM 對應用身分證前 4 碼＋後 2 碼比對。</div>`}
 async function invImport(file){try{const j=JSON.parse(await file.text());if(!j||j.kind!=="stark-invreport"||!Array.isArray(j.customers))throw new Error("不是投資型客戶報表資料檔");
   j.type="invreport";j.importedAt=new Date().toISOString();S.invReport=j;await writeDoc("invReport",clone(j));
@@ -318,4 +318,39 @@ async function openShareDialog(c){if(S.mode!=="cloud"){toast("分享功能需要
       box.querySelector("#shLink").onclick=()=>copy(shareViewUrl(id,hk));
       listEl=box.querySelector("#shList");loadList();
     }catch(e){console.warn("share",e);go.disabled=false;go.textContent="產生分享連結與查看碼";toast("分享失敗："+(e.message||e))}};
+}
+
+/* ========== 投資型報告分享（同健檢分享的加密＋電子名片流程；僅管理員的投資型客戶報表）==========
+   內容只有：總投入、目前現值、累計已領配息、投報率（含息），以及標的配置與各標的報酬率圖表。 */
+function invSnapCustomer(cu,R){const nm=c=>(R.names&&R.names[c])||c;const by={};
+  (cu.policies||[]).forEach(p=>{const k=p.ccy||"新臺幣";const b=by[k]=by[k]||{ccy:k,usd:k==="美金",inv:0,val:0,cost:0,dist:0,funds:{}};
+    b.inv+=(p.prem||[]).reduce((s,x)=>s+(+x.amt||0),0);
+    b.dist+=(p.dist||[]).filter(d=>d.st==="已完成").reduce((s,d)=>s+(+d.amtP||0),0);
+    (p.funds||[]).forEach(f=>{b.val+=(+f.val||0);b.cost+=(+f.cost||0);const g=b.funds[f.code]=b.funds[f.code]||{name:nm(f.code),val:0,cost:0};g.val+=(+f.val||0);g.cost+=(+f.cost||0)})});
+  return Object.values(by).map(b=>({ccy:b.ccy,usd:b.usd,inv:b.inv,val:b.val,dist:b.dist,roi:b.inv?(b.val+b.dist-b.inv)/b.inv:null,
+    funds:Object.values(b.funds).filter(f=>f.val>0).sort((a,c)=>c.val-a.val).map(f=>({name:f.name,val:f.val,pct:b.val?f.val/b.val:0,ret:f.cost?f.val/f.cost-1:null}))})).filter(x=>x.inv||x.val)}
+async function openInvShareDialog(cu){if(S.mode!=="cloud"){toast("分享功能需要雲端模式");return}const R=S.invReport;if(!R)return;
+  const mt=invMatch(cu);const dispName=mt.length===1?mt[0].name:String(cu.name||"");
+  const box=document.createElement("div");
+  box.innerHTML=`<div class="mask"><div class="modal sm"><div class="mh"><b>📤 分享投資帳戶報告</b><button class="btn ghost x" data-x>✕</button></div><div class="mb" id="ivBody">
+    <div class="hint" style="margin-bottom:10px">客戶看到的只有：總投入、目前現值、累計已領配息、投報率（含息），以及標的配置圖表。資料日期 ${esc(R.date||"")}。</div>
+    <label style="display:block;margin-bottom:8px">客戶稱呼 <input class="inp" id="ivName" value="${esc(dispName)}" style="width:auto;display:inline-block"></label>
+    <label style="display:block;margin-bottom:12px">有效期限 <select class="inp" id="ivDays" style="width:auto;display:inline-block"><option value="7">7 天</option><option value="30" selected>30 天</option><option value="90">90 天</option></select></label>
+    <button class="btn p" id="ivGo" style="width:100%">產生分享連結與查看碼</button></div></div></div>`;
+  document.getElementById("modalRoot").appendChild(box);box.querySelector("[data-x]").onclick=()=>box.remove();
+  box.querySelector("#ivGo").onclick=async()=>{const go=box.querySelector("#ivGo");const name=box.querySelector("#ivName").value.trim()||dispName;const days=+box.querySelector("#ivDays").value||30;go.disabled=true;go.textContent="整理資料、加密中…";
+    try{const card=shareCard();const created=Date.now(),expires=created+days*864e5;
+      const snap={v:1,kind:"inv",created,expires,label:name,agent:card,inv:{name,date:R.date||"",company:R.company||"",groups:invSnapCustomer(cu,R)}};
+      if(!snap.inv.groups.length)throw new Error("這位客戶還沒有投入資料");
+      const code=shareCode(),id=shareRandId(),hk=shareHashKey();const enc=await shareEncrypt(snap,code,hk);
+      await FB.fs.collection("shares").doc(id).set(Object.assign({owner:S.uid,created:firebase.firestore.FieldValue.serverTimestamp(),expires:firebase.firestore.Timestamp.fromMillis(expires),revoked:false,viewCount:0},enc));
+      await FB.fs.collection("users").doc(S.uid).collection("shares").doc(id).set({clientId:"inv:"+cu.id,kind:"inv",label:name,members:[name],code,hk,created,expires});
+      const expS=ds(new Date(expires));
+      box.querySelector("#ivBody").innerHTML=`<div style="text-align:center;padding:6px 0 4px"><div class="sub">查看碼（請另外傳給客戶）</div><div class="num" style="font-size:40px;font-weight:800;letter-spacing:6px;color:var(--pri)">${code}</div><div class="sub">${esc(name)}・${esc(expS)} 前有效</div></div>
+        <div style="display:grid;gap:8px;margin-top:12px"><button class="btn p" id="ivSend">① 用電子名片傳送卡片</button><button class="btn" id="ivCopy">② 複製查看碼訊息</button><button class="btn ghost" id="ivLink">複製連結（備用）</button><button class="btn ghost" id="ivRev">撤銷這個分享</button></div>`;
+      box.querySelector("#ivSend").onclick=()=>window.open(shareSendUrl(id,hk)+(card.liff?"&t=inv":""),"_blank");
+      box.querySelector("#ivCopy").onclick=()=>copy(shareCodeMsg(code,expS).replace("保障健檢","投資帳戶報告"));
+      box.querySelector("#ivLink").onclick=()=>copy(shareViewUrl(id,hk));
+      box.querySelector("#ivRev").onclick=async()=>{try{await FB.fs.collection("shares").doc(id).update({revoked:true});toast("已撤銷，客戶的連結立即失效");box.remove()}catch(e){toast("撤銷失敗："+(e.message||e))}};
+    }catch(e){console.warn("invshare",e);go.disabled=false;go.textContent="產生分享連結與查看碼";toast("分享失敗："+(e.message||e))}};
 }
