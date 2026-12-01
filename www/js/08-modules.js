@@ -327,8 +327,8 @@ function invSnapCustomer(cu,R){const nm=c=>(R.names&&R.names[c])||c;const by={};
     b.inv+=(p.prem||[]).reduce((s,x)=>s+(+x.amt||0),0);
     b.dist+=(p.dist||[]).filter(d=>d.st==="已完成").reduce((s,d)=>s+(+d.amtP||0),0);
     (p.funds||[]).forEach(f=>{b.val+=(+f.val||0);b.cost+=(+f.cost||0);const g=b.funds[f.code]=b.funds[f.code]||{name:nm(f.code),val:0,cost:0};g.val+=(+f.val||0);g.cost+=(+f.cost||0)})});
-  return Object.values(by).map(b=>({ccy:b.ccy,usd:b.usd,inv:b.inv,val:b.val,dist:b.dist,roi:b.inv?(b.val+b.dist-b.inv)/b.inv:null,
-    funds:Object.values(b.funds).filter(f=>f.val>0).sort((a,c)=>c.val-a.val).map(f=>({name:f.name,val:f.val,pct:b.val?f.val/b.val:0,ret:f.cost?f.val/f.cost-1:null}))})).filter(x=>x.inv||x.val)}
+  return Object.values(by).map(b=>({ccy:b.ccy,usd:b.usd,inv:b.inv,val:b.val,dist:b.dist,roi:b.inv>0?(b.val+b.dist-b.inv)/b.inv:null,
+    funds:Object.values(b.funds).filter(f=>f.val>0).sort((a,c)=>c.val-a.val).map(f=>({name:f.name,val:f.val,pct:b.val?f.val/b.val:0,ret:f.cost>0?f.val/f.cost-1:null}))})).filter(x=>x.inv||x.val)}
 async function openInvShareDialog(cu){if(S.mode!=="cloud"){toast("分享功能需要雲端模式");return}const R=S.invReport;if(!R)return;
   const mt=invMatch(cu);const dispName=mt.length===1?mt[0].name:String(cu.name||"");
   const box=document.createElement("div");
