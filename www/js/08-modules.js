@@ -252,17 +252,16 @@ function shareCat(p){const n=String(p.product||""),t=String(p.type||"");
   if(has(/^i_/)||/住院|醫療|日額/.test(n)||/醫療/.test(t))return 3;
   if(/意外/.test(t))return 6;
   return 7}
-const SHARE_ROWS=[["長期照顧",["l_year","l_svc","l_once","l_sp"]],["重大傷病",["c_major","c_ci","c_cisp","c_sp","c_mild"]],["失能扶助",["x_month","x_year","x_acc","x_accd","x_care"]],["住院醫療",["i_hosp","i_icu","i_disc","i_opd"]],["手術",["o_in","o_opd","o_proc","o_major"]],["實支實付",["r_misc","r_misc10","r_misc20","r_room","r_room2","r_room1","r_opd","r_opd10"]],["癌症",["k_first","k_hosp","k_chemo","k_rad","k_cr","k_tgt"]],["意外",["a_hosp","r_inj","a_frac","d_acc"]],["身故",["d_gen"]]];
-function shareLabelOf(k){for(const g of COVD)for(const it of g[1])if(it[0]===k)return it[1];return k}
-function shareSnapMember(c,withPrem){const Y0=today().getFullYear();const act=(c.policies||[]).filter(active);const gs=policyGroups(act);
-  const val=k=>{try{const p=covParts(c,k);return String(p&&p.num||"").trim()}catch(e){return ""}};
-  const rows=SHARE_ROWS.map(([cat,keys])=>{const vs=keys.map(k=>({k,v:val(k)})).filter(x=>x.v);return {cat,head:vs[0]?vs[0].v:"",headL:vs[0]?shareLabelOf(vs[0].k):"",detail:vs.slice(1,4).map(x=>shareLabelOf(x.k)+" "+x.v),st:vs.length?"ok":"none"}});
-  const ci=rows.find(r=>r.cat==="重大傷病"),ca=rows.find(r=>r.cat==="癌症");if(ca&&ca.st==="none"&&ci&&ci.st==="ok"){ca.st="look";ca.note="目前靠重大傷病一次給付，沒有癌症住院、化療的分次給付"}
+const SHARE_VCATS=[[0,"長期照顧"],[1,"重大疾病／重大傷病"],[2,"失能"],[3,"住院"],[4,"手術"],[5,"實支實付"]];
+const SHARE_V={ok:"尚可",up:"可再提高",bad:"嚴重不足"};
+function shareCounts(c){const n=SHARE_CATS.map(()=>0);(c.policies||[]).filter(active).forEach(p=>{n[shareCat(p)]++});return n}
+function shareSnapMember(c,withPrem,verd){const Y0=today().getFullYear();const act=(c.policies||[]).filter(active);const gs=policyGroups(act);
   const premNow=Math.round(gs.reduce((a,g)=>a+premGroupY(c,g.items,Y0,true),0));
   let prem=[];if(withPrem){const a0=age(c.birthday);const n=a0===""?40:Math.max(10,Math.min(80-a0,75));for(let i=0;i<=n;i++){const Y=Y0+i;prem.push([a0===""?i:a0+i,Math.round(gs.reduce((a,g)=>a+premGroupY(c,g.items,Y,true),0))])}while(prem.length>1&&!prem[prem.length-1][1])prem.pop()}
   const yr=p=>Math.round(annual(p));const it=p=>({n:stripCode(String(p.product||"").replace(/^[（(][^)）]*[)）]/,"")),amt:sumLabel(p)||"",start:p.start||"",py:num(p.payYears)||"",prem:yr(p),co:coShort?coShort(polCo(p)):polCo(p)});
   const pols=SHARE_CATS.map(()=>[]);gs.forEach(g=>{const main=g.items.find(x=>!x.rider)||g.items[0];const cat=shareCat(main);pols[cat].push({main:it(main),riders:g.items.filter(x=>x!==main).map(r=>Object.assign(it(r),{tag:SHARE_TAG[shareCat(r)]}))})});
-  return {name:c.name||"",age:age(c.birthday),gender:c.gender||"",nMain:gs.length,nItem:act.length,premNow,rows,prem,pols:pols.map((l,i)=>({cat:SHARE_CATS[i],list:l}))}}
+  const cnt=shareCounts(c);const verdict=SHARE_VCATS.map(([i,cat])=>({cat,v:(verd&&verd[i])||(cnt[i]?"ok":"bad"),n:cnt[i]}));
+  return {name:c.name||"",age:age(c.birthday),gender:c.gender||"",nMain:gs.length,nItem:act.length,premNow,verdict,prem,pols:pols.map((l,i)=>({cat:SHARE_CATS[i],list:l}))}}
 function b64e(u8){let s="";for(let i=0;i<u8.length;i+=0x8000)s+=String.fromCharCode.apply(null,u8.subarray(i,i+0x8000));return btoa(s)}
 async function shareEncrypt(obj,code,hk){const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));const iter=210000;
   const base=await crypto.subtle.importKey("raw",new TextEncoder().encode(code+":"+hk),"PBKDF2",false,["deriveKey"]);
@@ -281,11 +280,17 @@ async function openShareDialog(c){if(S.mode!=="cloud"){toast("分享功能需要
   box.innerHTML=`<div class="mask"><div class="modal sm"><div class="mh"><b>📤 分享健檢給客戶</b><button class="btn ghost x" data-x>✕</button></div><div class="mb" id="shBody">
     <div class="hint" style="margin-bottom:10px">客戶會收到你的電子名片卡片，輸入 6 位數查看碼才能看到。身分證字號、保單號碼不會出現。</div>
     ${all.length>1?`<div style="margin-bottom:10px"><b>要放哪幾位家人</b>${all.map(x=>`<label style="display:block;margin:4px 0"><input type="checkbox" value="${x.id}" ${x.id===c.id?"checked":""}> ${esc(x.name)}${x.relation?`（${esc(relName?relName(x):x.relation)}）`:""}</label>`).join("")}</div>`:""}
+    <div style="margin-bottom:12px"><b>保障結論</b><span class="sub">（客戶看到的是這裡選的結論，不顯示計算金額；預設依有沒有相關保單帶入，請依你的判斷調整）</span><div id="shVerd"></div></div>
     <label style="display:block;margin-bottom:8px">有效期限 <select class="inp" id="shDays" style="width:auto;display:inline-block"><option value="7">7 天</option><option value="30" selected>30 天</option><option value="90">90 天</option></select></label>
     <label style="display:block;margin-bottom:12px"><input type="checkbox" id="shPrem" checked> 附上未來每年保費走勢</label>
     <button class="btn p" id="shGo" style="width:100%">產生分享連結與查看碼</button>
     <div id="shList" style="margin-top:16px"></div></div></div></div>`;
   document.getElementById("modalRoot").appendChild(box);box.querySelector("[data-x]").onclick=()=>box.remove();
+  const VERD={};all.forEach(m=>{const cnt=shareCounts(m);VERD[m.id]=SHARE_VCATS.map(([i])=>cnt[i]?"ok":"bad")});
+  const selMem=()=>{const cbs=[...box.querySelectorAll('#shBody input[type=checkbox][value]')];return all.length>1?all.filter(x=>cbs.some(b=>b.checked&&b.value===x.id)):[c]};
+  const drawVerd=()=>{const el=box.querySelector("#shVerd");if(!el)return;el.innerHTML=selMem().map(m=>`<div style="margin-top:8px">${all.length>1?`<div style="font-weight:700;font-size:13px;margin-bottom:2px">${esc(m.name)}</div>`:""}<div style="display:grid;grid-template-columns:1fr auto;gap:4px 8px;align-items:center">${SHARE_VCATS.map(([i,cat],k)=>`<span style="font-size:13.5px">${esc(cat)}</span><select class="inp" data-vm="${m.id}" data-vk="${k}" style="width:auto;padding:4px 8px">${Object.entries(SHARE_V).map(([v,t])=>`<option value="${v}" ${VERD[m.id][k]===v?"selected":""}>${t}</option>`).join("")}</select>`).join("")}</div></div>`).join("")};
+  box.addEventListener("change",ev=>{const t=ev.target;if(t.dataset&&t.dataset.vm){VERD[t.dataset.vm][+t.dataset.vk]=t.value;return}if(t.matches&&t.matches('#shBody input[type=checkbox][value]'))drawVerd()});
+  drawVerd();
   let listEl=box.querySelector("#shList");
   const loadList=async()=>{try{const snap=await FB.fs.collection("users").doc(S.uid).collection("shares").where("clientId","==",c.id).get();const rows=snap.docs.map(d=>Object.assign({id:d.id},d.data())).sort((a,b)=>(b.created||0)-(a.created||0));if(!rows.length){listEl.innerHTML="";return}
       const pub={};await Promise.all(rows.map(async r=>{try{const d=await FB.fs.collection("shares").doc(r.id).get();if(d.exists)pub[r.id]=d.data()}catch(e){}}));
@@ -297,10 +302,10 @@ async function openShareDialog(c){if(S.mode!=="cloud"){toast("分享功能需要
     if(b.dataset.shcode){copy(shareCodeMsg(b.dataset.shcode,b.dataset.exp));return}
     if(b.dataset.shrev){try{await FB.fs.collection("shares").doc(b.dataset.shrev).update({revoked:true});toast("已撤銷，客戶的連結立即失效");loadList()}catch(e){toast("撤銷失敗："+(e.message||e))}}});
   loadList();
-  box.querySelector("#shGo").onclick=async()=>{const cbs=[...box.querySelectorAll('#shBody input[type=checkbox][value]')];const mem=all.length>1?all.filter(x=>cbs.some(b=>b.checked&&b.value===x.id)):[c];if(!mem.length){toast("請至少勾選一位家人");return}
+  box.querySelector("#shGo").onclick=async()=>{const mem=selMem();if(!mem.length){toast("請至少勾選一位家人");return}
     const days=+box.querySelector("#shDays").value||30,withPrem=box.querySelector("#shPrem").checked;const go=box.querySelector("#shGo");go.disabled=true;go.textContent="整理資料、加密中…";
     try{const card=shareCard();const created=Date.now(),expires=created+days*864e5;const label=mem.length>1?(mem[0].name+" 等 "+mem.length+" 位家人"):mem[0].name;
-      const snap={v:1,created,expires,label,agent:card,members:mem.map(m=>shareSnapMember(m,withPrem))};
+      const snap={v:1,created,expires,label,agent:card,members:mem.map(m=>shareSnapMember(m,withPrem,Object.fromEntries(SHARE_VCATS.map(([i],k)=>[i,VERD[m.id][k]]))))};
       const code=shareCode(),id=shareRandId(),hk=shareHashKey();const enc=await shareEncrypt(snap,code,hk);
       await FB.fs.collection("shares").doc(id).set(Object.assign({owner:S.uid,created:firebase.firestore.FieldValue.serverTimestamp(),expires:firebase.firestore.Timestamp.fromMillis(expires),revoked:false,viewCount:0},enc));
       await FB.fs.collection("users").doc(S.uid).collection("shares").doc(id).set({clientId:c.id,label,members:mem.map(m=>m.name),code,hk,created,expires});
