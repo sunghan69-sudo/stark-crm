@@ -407,6 +407,7 @@ details.fold{align-self:start}details.fold>summary{list-style:none;cursor:pointe
 .dmq-w{flex:1;min-width:0;overflow:hidden;white-space:nowrap;-webkit-mask-image:linear-gradient(90deg,transparent,#000 3%,#000 97%,transparent);mask-image:linear-gradient(90deg,transparent,#000 3%,#000 97%,transparent)}
 .dmq-t{display:inline-flex;font-size:14.5px;letter-spacing:.6px;animation:dmq 30s linear infinite;will-change:transform}.dmq-t>span{padding-right:4em}
 .dmq:hover .dmq-t,.dmq:active .dmq-t{animation-play-state:paused}
+.dmq-pl{background:linear-gradient(90deg,#eef4fb,#e4edf8);border-color:#cddcee;color:#20344d}.dmq-pl .dmq-l{color:#2f5b8a;border-right-color:#c5d6ea}
 @keyframes dmq{from{transform:translateX(0)}to{transform:translateX(-50%)}}
 @media (prefers-reduced-motion:reduce){.dmq-t{animation:none}.dmq-t>span+span{display:none}}
 .dtop{margin-bottom:14px}.dtb{gap:8px}.dtb .dq{width:38px;padding-left:0;padding-right:0;font-weight:800;color:var(--muted)}
@@ -1020,6 +1021,15 @@ function vMarquee(){loadPos();const p=POS;if(!p||!p.img)return "";const src=POS_
   const main=(p.quote&&p.quote.length)?p.quote.join(""):String(p.title||"").replace(/…$/,"");if(!main)return "";
   const txt=main+((p.body&&p.body.length)?"　—　"+p.body.join(""):"");const dur=Math.max(18,Math.round(txt.length*0.42));
   return `<a class="dmq" href="${esc(src)}" data-act="posView" data-src="${esc(src)}" ${p.video?`data-video="${esc(POS_URL+p.video)}"`:""} title="點一下看圖卡／動畫"><span class="dmq-l">🌅 每日正能量</span><span class="dmq-w"><span class="dmq-t" style="animation-duration:${dur}s"><span>${esc(txt)}</span><span aria-hidden="true">${esc(txt)}</span></span></span></a>`}
+/* ========== 商品庫更新跑馬燈（每次更新商品庫就改 mkt/prodlog.json：日期、標題、一句話、明細） ========== */
+let PLOG=(()=>{try{return JSON.parse(localStorage.getItem("stark-plog")||"null")}catch(e){return null}})(),plogAt=0;
+async function loadPlog(){if(Date.now()-plogAt<10*60000)return;plogAt=Date.now();try{const r=await fetch(POS_URL+"prodlog.json?t="+Math.floor(Date.now()/600000),{cache:"no-store"});if(!r.ok)return;const j=await r.json();const ch=JSON.stringify(j)!==JSON.stringify(PLOG);PLOG=j;try{localStorage.setItem("stark-plog",JSON.stringify(j))}catch(e){}if(ch&&S.view==="dashboard"&&!M)render()}catch(e){}}
+function plogMd(d){return String(d||"").slice(5).replace("-","/")}
+function vProdMarquee(){loadPlog();const es=PLOG&&Array.isArray(PLOG.entries)?PLOG.entries:[];if(!es.length)return "";const txt=es.slice(0,3).map(e=>`${plogMd(e.date)} ${e.title}：${e.summary}`).join("　｜　");const dur=Math.max(22,Math.round(txt.length*0.42));
+  return `<a class="dmq dmq-pl" href="#" data-act="prodLog" title="點一下看商品庫更新紀錄"><span class="dmq-l">🗂 商品庫更新</span><span class="dmq-w"><span class="dmq-t" style="animation-duration:${dur}s"><span>${esc(txt)}</span><span aria-hidden="true">${esc(txt)}</span></span></span></a>`}
+function openProdLog(){const es=PLOG&&Array.isArray(PLOG.entries)?PLOG.entries:[];const box=document.createElement("div");
+  box.innerHTML=`<div class="mask"><div class="modal" style="max-width:720px"><div class="mh"><b>🗂 商品庫更新紀錄</b><button class="btn ghost x" data-x>✕</button></div><div class="mb" style="max-height:70vh;overflow:auto">${es.map(e=>`<div style="padding:10px 0;border-bottom:1px solid var(--line)"><div><b>${esc(e.date||"")}</b>　${esc(e.title||"")}</div><div class="sub" style="margin:4px 0">${esc(e.summary||"")}</div>${Array.isArray(e.items)&&e.items.length?`<ul style="margin:4px 0 0 18px;padding:0">${e.items.map(t=>`<li style="margin:2px 0">${esc(String(t))}</li>`).join("")}</ul>`:""}</div>`).join("")||"<div class='sub'>還沒有紀錄</div>"}</div></div></div>`;
+  document.getElementById("modalRoot").appendChild(box);box.querySelector("[data-x]").onclick=()=>box.remove();box.querySelector(".mask").onclick=ev=>{if(ev.target===ev.currentTarget)box.remove()}}
 /* ========== 行情／匯率跑馬燈（鉅亨網即時報價；白天台股、晚上美股；成交量前 5 從常見熱門股中即時排序） ========== */
 const TK_TW_IDX=[["TWS:TSE01:INDEX","加權指數"]];
 const TK_US_IDX=[["GI:DJI:INDEX","道瓊"],["GI:IXIC:INDEX","那斯達克"],["GI:INX:INDEX","S&P 500"],["GI:SOX:INDEX","費半"]];
@@ -1092,7 +1102,7 @@ function vDash(){
   const h=new Date().getHours();const greet=h<11?"早安":h<18?"午安":"晚安";
   const kpi=(lab,val,sub,attrs,cls)=>`<a class="kpi ${cls||""}" ${attrs}><span>${lab}</span><b>${val}</b><small>${sub}</small></a>`;
   const premTxt=prem>=1e8?(prem/1e8).toFixed(2)+"<em>億</em>":prem>=1e4?Math.round(prem/1e4).toLocaleString()+"<em>萬</em>":fmt(prem);
-  return `${vMarquee()}${vTicker()}
+  return `${vMarquee()}${vProdMarquee()}${vTicker()}
   <div class="top dtop"><div><h1>總覽</h1><div class="sub">${ds(t)}｜${greet}，${esc(agentName())}</div></div>
     <div class="row dtb"><button class="btn" data-act="dSearch" title="搜尋客戶">🔍<span class="hide-m"> 搜尋客戶</span></button><button class="btn dq" data-act="tour" title="操作說明影片" aria-label="操作說明影片">?</button><button class="btn p hide-m" data-act="newClient">＋ 新增客戶</button></div></div>
   <div class="kpis">
@@ -2661,6 +2671,7 @@ document.addEventListener("click",async e=>{
       if(!window.StarkCalc){toast("試算引擎載入中…");await new Promise((res,rej)=>{const sc=document.createElement("script");sc.src="calc/calc.js?v=8";sc.onload=res;sc.onerror=()=>rej(new Error("載入失敗"));document.head.appendChild(sc)}).catch(e=>toast("試算引擎載入失敗，請確認網路"))}
       if(window.StarkCalc)window.StarkCalc.open(it);break}
     case "playVid":e.preventDefault();playVid(el.dataset.id,el.dataset.t);break;
+    case "prodLog":{e.preventDefault();openProdLog();break}
     case "posView":{e.preventDefault();const vd=el.dataset.video,sr=vd||el.dataset.src;const ov=document.createElement("div");ov.className="vov";ov.innerHTML=`<div style="max-height:92vh;display:flex;flex-direction:column;align-items:center;gap:10px">${vd?`<video src="${esc(vd)}" poster="${esc(el.dataset.src||"")}" autoplay playsinline controls style="max-height:84vh;max-width:92vw;border-radius:10px;box-shadow:0 8px 30px rgba(0,0,0,.5);background:#000"></video>`:`<img src="${esc(el.dataset.src)}" style="max-height:84vh;max-width:92vw;border-radius:10px;box-shadow:0 8px 30px rgba(0,0,0,.5)">`}<div class="row" style="gap:8px">${vd&&el.dataset.src?`<a class="btn sm" href="${esc(el.dataset.src)}" download>⬇ 下載圖卡</a>`:""}<a class="btn sm" href="${esc(sr)}" download>⬇ 下載${vd?"動畫":""}</a><button class="btn sm" data-x="1">✕ 關閉</button></div></div>`;ov.addEventListener("click",ev=>{if(ev.target===ov||ev.target.closest("[data-x]"))ov.remove()});document.body.appendChild(ov);break}
     case "careF":CARE_F=el.dataset.v||"all";try{localStorage.setItem("stark-caref",CARE_F)}catch(e){}render();break;
     case "dTab":DTAB=el.dataset.v||"bd";DMORE=false;try{localStorage.setItem("stark-dtab",DTAB)}catch(e){}render();break;
