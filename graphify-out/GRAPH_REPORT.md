@@ -1,67 +1,85 @@
-# Graph Report - stark-crm  (2026-11-30)
+# Graph Report - stark-crm  (2026-12-01)
 
 ## Corpus Check
-- 17 files · ~15,439 words
+- 27 files · ~28,034 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 5 file(s) not represented in the graph (top: (none) 2, .rules 1, .gs 1)
 
 ## Summary
-- 184 nodes · 222 edges · 16 communities (10 shown, 6 thin omitted)
-- Extraction: 98% EXTRACTED · 2% INFERRED · 0% AMBIGUOUS · INFERRED: 5 edges (avg confidence: 0.71)
+- 576 nodes · 1002 edges · 25 communities (20 shown, 5 thin omitted)
+- Extraction: 94% EXTRACTED · 6% INFERRED · 0% AMBIGUOUS · INFERRED: 57 edges (avg confidence: 0.84)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `f856806e`
+- Built from commit: `d2744d03`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
 ## Community Hubs (Navigation)
-- android
-- positive/README.md
-- web
 - with
+- positive/README.md
+- 03-views.js
+- 04-client.js
 - open
 - package.json
 - graph.yml
-- steps
-- app-update.js
 - market.mjs
-- steps
+- app-update.js
+- 06-report.js
+- 02-store.js
 - 史塔克客戶管理系統 Stark Insurance CRM
-- music.py
+- 05-products.js
 - sw.js
+- 01-core.js
+- 08-modules.js
+- 07-import.js
+- 09-boot.js
+- pd
+- num
+- sheetHtml
+- esc
+- famMembers
 
 ## God Nodes (most connected - your core abstractions)
-1. `open()` - 18 edges
-2. `with` - 13 edges
-3. `史塔克客戶管理系統 Stark Insurance CRM` - 9 edges
-4. `drawForm()` - 8 edges
-5. `applyInsured()` - 7 edges
-6. `steps` - 6 edges
-7. `android` - 6 edges
-8. `web` - 6 edges
-9. `steps` - 6 edges
-10. `applyAge()` - 6 edges
+1. `active()` - 23 edges
+2. `open()` - 18 edges
+3. `render()` - 16 edges
+4. `sheetHtml()` - 14 edges
+5. `initStore()` - 14 edges
+6. `with` - 13 edges
+7. `vMarket()` - 11 edges
+8. `deathSec()` - 11 edges
+9. `drawModal()` - 10 edges
+10. `vProducts()` - 10 edges
 
 ## Surprising Connections (you probably didn't know these)
-- None detected - all connections are within the same source files.
+- `drawOut()` --indirect_call--> `esc()`  [INFERRED]
+  www/calc/calc.js → www/js/01-core.js
+- `openBulkPdf()` --indirect_call--> `esc()`  [INFERRED]
+  www/js/07-import.js → www/js/01-core.js
+- `yearlyPremSec()` --indirect_call--> `isUSD()`  [INFERRED]
+  www/js/06-report.js → www/js/01-core.js
+- `vClaims()` --indirect_call--> `active()`  [INFERRED]
+  www/js/03-views.js → www/js/01-core.js
+- `vClients()` --indirect_call--> `active()`  [INFERRED]
+  www/js/03-views.js → www/js/01-core.js
 
 ## Import Cycles
 - None detected.
 
-## Communities (16 total, 6 thin omitted)
+## Communities (25 total, 5 thin omitted)
 
-### Community 0 - "android"
-Cohesion: 0.10
-Nodes (20): if, name, needs, runs-on, name, outputs, runs-on, jobs (+12 more)
+### Community 0 - "with"
+Cohesion: 0.05
+Nodes (47): if, name, needs, runs-on, steps, name, outputs, runs-on (+39 more)
 
-### Community 2 - "web"
-Cohesion: 0.22
-Nodes (9): cancel-in-progress, group, name, url, web, concurrency, environment, name (+1 more)
+### Community 2 - "03-views.js"
+Cohesion: 0.07
+Nodes (58): vAdmin(), cardText(), claimText(), FRAC_BONES, FRAC_DEG, fracSel(), households(), isoD() (+50 more)
 
-### Community 3 - "with"
-Cohesion: 0.14
-Nodes (18): steps, steps, id, name, run, uses, with, steps (+10 more)
+### Community 3 - "04-client.js"
+Cohesion: 0.07
+Nodes (45): active(), isHead(), annuitySchedule(), applyId(), cathayOf(), commitM(), covAuto(), COVD (+37 more)
 
 ### Community 4 - "open"
 Cohesion: 0.20
@@ -72,42 +90,82 @@ Cohesion: 0.12
 Nodes (21): dependencies, @capacitor/android@^8.6.2, @capacitor/core@^8.6.2, @capacitor/filesystem@^8.0.0, @capacitor/share@^8.0.0, description, devDependencies, @capacitor/assets@^4.0.0 (+13 more)
 
 ### Community 6 - "graph.yml"
-Cohesion: 0.12
-Nodes (11): concurrency, cancel-in-progress, group, name, on, push, workflow_dispatch, permissions (+3 more)
+Cohesion: 0.06
+Nodes (22): concurrency, cancel-in-progress, group, runs-on, steps, jobs, graph, name (+14 more)
 
-### Community 7 - "steps"
-Cohesion: 0.11
-Nodes (18): VIDEOS, jobs, market, runs-on, steps, name, on, schedule (+10 more)
+### Community 7 - "market.mjs"
+Cohesion: 0.06
+Nodes (29): CAT, catOf(), cnyes(), IDX, news(), out, TW, UA (+21 more)
 
-### Community 9 - "market.mjs"
-Cohesion: 0.14
-Nodes (11): CAT, catOf(), cnyes(), IDX, news(), out, TW, UA (+3 more)
+### Community 9 - "06-report.js"
+Cohesion: 0.10
+Nodes (42): ageAtD(), ageY(), annivIn(), applyCathayCov(), applyDeathYears(), buildReport(), cathayPeriod(), chunkRows() (+34 more)
 
-### Community 11 - "steps"
-Cohesion: 0.22
-Nodes (9): runs-on, steps, jobs, graph, name, run, uses, with (+1 more)
+### Community 11 - "02-store.js"
+Cohesion: 0.08
+Nodes (34): admAction(), AUTH_ERR, checkAccess(), col(), delClient(), delProduct(), FILTERS, fixPua() (+26 more)
 
 ### Community 12 - "史塔克客戶管理系統 Stark Insurance CRM"
 Cohesion: 0.20
 Nodes (9): 功能, 史塔克客戶管理系統 Stark Insurance CRM, 專案結構, 從 claude.ai 版本搬資料, 注意, 第一步：建立 Firebase（雲端資料庫，免費，約 10 分鐘）, 第三步：在手機安裝 APK, 第二步：放上 GitHub（自動編譯 APK＋架設網頁版） (+1 more)
 
+### Community 13 - "05-products.js"
+Cohesion: 0.12
+Nodes (36): agoTxt(), baseName(), cleanProdName(), CO_MAP, coKey(), computeFromProduct(), COS_BASE, cosList() (+28 more)
+
+### Community 16 - "01-core.js"
+Cohesion: 0.06
+Nodes (20): BANKS, CO_STYLE, copy(), COV, DEF_PROFILE, DEF_TPL, FREQ, FREQ_SHORT (+12 more)
+
+### Community 17 - "08-modules.js"
+Cohesion: 0.11
+Nodes (24): auditWan(), canInv(), csv(), exportCsv(), exportJson(), exportPol(), importJson(), invImport() (+16 more)
+
+### Community 18 - "07-import.js"
+Cohesion: 0.18
+Nodes (23): aiExtract(), bulkHeadName(), bulkImportOne(), bulkNp(), cathaySplit(), enforceOneMain(), expandBulkFiles(), loadJsZip() (+15 more)
+
+### Community 19 - "09-boot.js"
+Cohesion: 0.12
+Nodes (18): canProd(), CARE_F, COVD_KEYS, CVIEW, debRender(), DTAB, MASK, MKTG (+10 more)
+
+### Community 20 - "pd"
+Cohesion: 0.24
+Nodes (12): addMonths(), age(), avatar(), daysBetween(), lastContactDays(), nextBday(), nextDue(), paidUpDate() (+4 more)
+
+### Community 21 - "num"
+Cohesion: 0.29
+Nodes (10): annual(), annualRaw(), annualSum(), cov(), fq(), isUSD(), lifeTarget(), num() (+2 more)
+
+### Community 22 - "sheetHtml"
+Cohesion: 0.25
+Nodes (9): byCompany(), fmt(), mainsOf(), polCo(), polCode(), policyGroups(), polKey(), sheetHtml() (+1 more)
+
+### Community 23 - "esc"
+Cohesion: 0.33
+Nodes (7): coBadge(), coColor(), coName(), coShort(), esc(), parsePay(), payFields()
+
+### Community 24 - "famMembers"
+Cohesion: 0.67
+Nodes (3): famHead(), famMembers(), liveC()
+
 ## Knowledge Gaps
-- **6 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **5 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `jobs` connect `android` to `web`?**
-  _High betweenness centrality (0.030) - this node is a cross-community bridge._
-- **Should `android` be split into smaller, more focused modules?**
-  _Cohesion score 0.09523809523809523 - nodes in this community are weakly interconnected._
-- **Why does `web` connect `web` to `android`, `with`?**
-  _High betweenness centrality (0.024) - this node is a cross-community bridge._
+- **Why does `active()` connect `04-client.js` to `03-views.js`, `06-report.js`, `01-core.js`, `08-modules.js`, `pd`, `num`, `sheetHtml`?**
+  _High betweenness centrality (0.337) - this node is a cross-community bridge._
+- **Are the 20 inferred relationships involving `active()` (e.g. with `annualSum()` and `cov()`) actually correct?**
+  _`active()` has 20 INFERRED edges - model-reasoned connections that need verification._
 - **Should `with` be split into smaller, more focused modules?**
-  _Cohesion score 0.1437908496732026 - nodes in this community are weakly interconnected._
-- **Should `package.json` be split into smaller, more focused modules?**
-  _Cohesion score 0.11688311688311688 - nodes in this community are weakly interconnected._
-- **Should `graph.yml` be split into smaller, more focused modules?**
-  _Cohesion score 0.125 - nodes in this community are weakly interconnected._
-- **Should `steps` be split into smaller, more focused modules?**
-  _Cohesion score 0.10526315789473684 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.047872340425531915 - nodes in this community are weakly interconnected._
+- **Why does `render()` connect `03-views.js` to `08-modules.js`, `05-products.js`?**
+  _High betweenness centrality (0.191) - this node is a cross-community bridge._
+- **Are the 12 inferred relationships involving `render()` (e.g. with `vAdmin()` and `vCard()`) actually correct?**
+  _`render()` has 12 INFERRED edges - model-reasoned connections that need verification._
+- **Should `03-views.js` be split into smaller, more focused modules?**
+  _Cohesion score 0.06821787414066631 - nodes in this community are weakly interconnected._
+- **Why does `esc()` connect `esc` to `01-core.js`, `07-import.js`, `open`, `sheetHtml`?**
+  _High betweenness centrality (0.110) - this node is a cross-community bridge._
