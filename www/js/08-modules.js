@@ -231,7 +231,7 @@ async function demo(){
    流程：健檢報表旁按「📤 分享健檢」→ 勾家人、選期限 → 產生 6 位數查看碼 →
    快照用查看碼加密（PBKDF2＋AES-GCM）存到 shares/{id}（雲端只有密文）→
    「用電子名片傳送」開業務自己的 LINE 電子名片（LIFF）跳出分享卡片；查看碼另外傳。
-   客戶在 card/r/?id= 輸入查看碼才看得到；到期或撤銷就失效；客戶開啟會回寫 viewCount/lastView。 */
+   連結帶一把隨機金鑰（#k=，不會傳到伺服器），客戶要有連結＋查看碼才解得開；到期或撤銷就失效；客戶開啟會回寫 viewCount/lastView。 */
 const SHARE_VIEW="https://sunghan69-sudo.github.io/card/r/";
 const ECARDS={
   "sunghan69@gmail.com":{name:"蔡松翰",title:"資深副總",org:"永旭保經",badge:"MDRT",phone:"0987734588",line:"https://line.me/ti/p/mkIp6Tcj-s",liff:"2012764589-B07h9e5m",color:"#16324F"},
@@ -264,14 +264,16 @@ function shareSnapMember(c,withPrem){const Y0=today().getFullYear();const act=(c
   const pols=SHARE_CATS.map(()=>[]);gs.forEach(g=>{const main=g.items.find(x=>!x.rider)||g.items[0];const cat=shareCat(main);pols[cat].push({main:it(main),riders:g.items.filter(x=>x!==main).map(r=>Object.assign(it(r),{tag:SHARE_TAG[shareCat(r)]}))})});
   return {name:c.name||"",age:age(c.birthday),gender:c.gender||"",nMain:gs.length,nItem:act.length,premNow,rows,prem,pols:pols.map((l,i)=>({cat:SHARE_CATS[i],list:l}))}}
 function b64e(u8){let s="";for(let i=0;i<u8.length;i+=0x8000)s+=String.fromCharCode.apply(null,u8.subarray(i,i+0x8000));return btoa(s)}
-async function shareEncrypt(obj,code){const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));const iter=210000;
-  const base=await crypto.subtle.importKey("raw",new TextEncoder().encode(code),"PBKDF2",false,["deriveKey"]);
+async function shareEncrypt(obj,code,hk){const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));const iter=210000;
+  const base=await crypto.subtle.importKey("raw",new TextEncoder().encode(code+":"+hk),"PBKDF2",false,["deriveKey"]);
   const key=await crypto.subtle.deriveKey({name:"PBKDF2",salt,iterations:iter,hash:"SHA-256"},base,{name:"AES-GCM",length:256},false,["encrypt"]);
   const ct=new Uint8Array(await crypto.subtle.encrypt({name:"AES-GCM",iv},key,new TextEncoder().encode(JSON.stringify(obj))));
   return {ct:b64e(ct),iv:b64e(iv),salt:b64e(salt),iter}}
 function shareRandId(){const a="ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";const r=crypto.getRandomValues(new Uint8Array(22));return [...r].map(x=>a[x%a.length]).join("")}
+function shareHashKey(){return b64e(crypto.getRandomValues(new Uint8Array(18))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"")}
 function shareCode(){const r=crypto.getRandomValues(new Uint32Array(1))[0]%1000000;return String(r).padStart(6,"0")}
-function shareSendUrl(id,label){const k=shareCard();const u=SHARE_VIEW+"?id="+id;if(k.liff)return "https://liff.line.me/"+k.liff+"?rpt="+encodeURIComponent(id)+"&n="+encodeURIComponent(label);return lineUrl(label+" 的保障健檢："+u)}
+function shareViewUrl(id,hk){return SHARE_VIEW+"?id="+id+"#k="+hk}
+function shareSendUrl(id,hk){const k=shareCard();if(k.liff)return "https://liff.line.me/"+k.liff+"?rpt="+encodeURIComponent(id)+"&k="+encodeURIComponent(hk);return lineUrl("您的保障健檢（請用查看碼開啟）："+shareViewUrl(id,hk))}
 function shareCodeMsg(code,exp){return `您好，這是保障健檢的查看碼：${code}\n（${exp} 前有效，請勿轉傳）`}
 async function openShareDialog(c){if(S.mode!=="cloud"){toast("分享功能需要雲端模式");return}
   const fam=c.family?S.clients.filter(x=>x.family===c.family):[];const all=[c].concat(fam.filter(x=>x.id!==c.id));
@@ -284,30 +286,31 @@ async function openShareDialog(c){if(S.mode!=="cloud"){toast("分享功能需要
     <button class="btn p" id="shGo" style="width:100%">產生分享連結與查看碼</button>
     <div id="shList" style="margin-top:16px"></div></div></div></div>`;
   document.getElementById("modalRoot").appendChild(box);box.querySelector("[data-x]").onclick=()=>box.remove();
-  const listEl=box.querySelector("#shList");
+  let listEl=box.querySelector("#shList");
   const loadList=async()=>{try{const snap=await FB.fs.collection("users").doc(S.uid).collection("shares").where("clientId","==",c.id).get();const rows=snap.docs.map(d=>Object.assign({id:d.id},d.data())).sort((a,b)=>(b.created||0)-(a.created||0));if(!rows.length){listEl.innerHTML="";return}
       const pub={};await Promise.all(rows.map(async r=>{try{const d=await FB.fs.collection("shares").doc(r.id).get();if(d.exists)pub[r.id]=d.data()}catch(e){}}));
       listEl.innerHTML=`<b>已分享紀錄</b>`+rows.map(r=>{const p=pub[r.id]||{};const exp=new Date(r.expires||0);const dead=p.revoked||exp<new Date();const lv=p.lastView&&p.lastView.toDate?p.lastView.toDate():null;
-        return `<div style="border-top:1px solid var(--line);padding:8px 0;font-size:13px"><div>${esc(ds(new Date(r.created||0)))}・${esc((r.members||[]).join("、"))}　<b>${dead?"已失效":"有效至 "+esc(ds(exp))}</b></div><div class="sub">查看碼 ${esc(r.code||"")}・開啟 ${p.viewCount||0} 次${lv?"・最後 "+esc(ds(lv))+" "+String(lv.getHours()).padStart(2,"0")+":"+String(lv.getMinutes()).padStart(2,"0"):""}</div>${dead?"":`<div style="margin-top:4px;display:flex;gap:6px;flex-wrap:wrap"><button class="btn sm" data-shsend="${r.id}" data-label="${esc(r.label||"")}">用電子名片傳送</button><button class="btn sm" data-shcode="${esc(r.code||"")}" data-exp="${esc(ds(exp))}">複製查看碼訊息</button><button class="btn sm ghost" data-shrev="${r.id}">撤銷</button></div>`}</div>`}).join("");
+        return `<div style="border-top:1px solid var(--line);padding:8px 0;font-size:13px"><div>${esc(ds(new Date(r.created||0)))}・${esc((r.members||[]).join("、"))}　<b>${dead?"已失效":"有效至 "+esc(ds(exp))}</b></div><div class="sub">查看碼 ${esc(r.code||"")}・開啟 ${p.viewCount||0} 次${lv?"・最後 "+esc(ds(lv))+" "+String(lv.getHours()).padStart(2,"0")+":"+String(lv.getMinutes()).padStart(2,"0"):""}</div>${dead?"":`<div style="margin-top:4px;display:flex;gap:6px;flex-wrap:wrap">${r.hk?`<button class="btn sm" data-shsend="${r.id}" data-hk="${esc(r.hk)}">用電子名片傳送</button>`:""}<button class="btn sm" data-shcode="${esc(r.code||"")}" data-exp="${esc(ds(exp))}">複製查看碼訊息</button><button class="btn sm ghost" data-shrev="${r.id}">撤銷</button></div>`}</div>`}).join("");
     }catch(e){listEl.innerHTML=`<div class="sub">讀不到分享紀錄：${esc(e.message||e)}</div>`}};
-  listEl.onclick=async ev=>{const b=ev.target.closest("button");if(!b)return;
-    if(b.dataset.shsend){window.open(shareSendUrl(b.dataset.shsend,b.dataset.label),"_blank");return}
+  box.addEventListener("click",async ev=>{const b=ev.target.closest("#shList button");if(!b)return;
+    if(b.dataset.shsend){window.open(shareSendUrl(b.dataset.shsend,b.dataset.hk),"_blank");return}
     if(b.dataset.shcode){copy(shareCodeMsg(b.dataset.shcode,b.dataset.exp));return}
-    if(b.dataset.shrev){try{await FB.fs.collection("shares").doc(b.dataset.shrev).update({revoked:true});toast("已撤銷，客戶的連結立即失效");loadList()}catch(e){toast("撤銷失敗："+(e.message||e))}}};
+    if(b.dataset.shrev){try{await FB.fs.collection("shares").doc(b.dataset.shrev).update({revoked:true});toast("已撤銷，客戶的連結立即失效");loadList()}catch(e){toast("撤銷失敗："+(e.message||e))}}});
   loadList();
   box.querySelector("#shGo").onclick=async()=>{const cbs=[...box.querySelectorAll('#shBody input[type=checkbox][value]')];const mem=all.length>1?all.filter(x=>cbs.some(b=>b.checked&&b.value===x.id)):[c];if(!mem.length){toast("請至少勾選一位家人");return}
     const days=+box.querySelector("#shDays").value||30,withPrem=box.querySelector("#shPrem").checked;const go=box.querySelector("#shGo");go.disabled=true;go.textContent="整理資料、加密中…";
     try{const card=shareCard();const created=Date.now(),expires=created+days*864e5;const label=mem.length>1?(mem[0].name+" 等 "+mem.length+" 位家人"):mem[0].name;
       const snap={v:1,created,expires,label,agent:card,members:mem.map(m=>shareSnapMember(m,withPrem))};
-      const code=shareCode(),id=shareRandId();const enc=await shareEncrypt(snap,code);
+      const code=shareCode(),id=shareRandId(),hk=shareHashKey();const enc=await shareEncrypt(snap,code,hk);
       await FB.fs.collection("shares").doc(id).set(Object.assign({owner:S.uid,created:firebase.firestore.FieldValue.serverTimestamp(),expires:firebase.firestore.Timestamp.fromMillis(expires),revoked:false,viewCount:0},enc));
-      await FB.fs.collection("users").doc(S.uid).collection("shares").doc(id).set({clientId:c.id,label,members:mem.map(m=>m.name),code,created,expires});
+      await FB.fs.collection("users").doc(S.uid).collection("shares").doc(id).set({clientId:c.id,label,members:mem.map(m=>m.name),code,hk,created,expires});
       const expS=ds(new Date(expires));
       box.querySelector("#shBody").innerHTML=`<div style="text-align:center;padding:6px 0 4px"><div class="sub">查看碼（請另外傳給客戶）</div><div class="num" style="font-size:40px;font-weight:800;letter-spacing:6px;color:var(--pri)">${code}</div><div class="sub">${esc(label)}・${esc(expS)} 前有效</div></div>
         <div style="display:grid;gap:8px;margin-top:12px"><button class="btn p" id="shSend">① 用電子名片傳送卡片</button><button class="btn" id="shCopy">② 複製查看碼訊息</button><button class="btn ghost" id="shLink">複製連結（備用）</button></div>
         <div class="hint" style="margin-top:10px">${card.liff?"按①會打開你的 LINE 電子名片，選好客戶就送出健檢卡片；再按②把查看碼另外傳給他。":"你的帳號還沒設定電子名片，①會改用 LINE 文字分享連結。"}</div><div id="shList" style="margin-top:16px"></div>`;
-      box.querySelector("#shSend").onclick=()=>window.open(shareSendUrl(id,label),"_blank");
+      box.querySelector("#shSend").onclick=()=>window.open(shareSendUrl(id,hk),"_blank");
       box.querySelector("#shCopy").onclick=()=>copy(shareCodeMsg(code,expS));
-      box.querySelector("#shLink").onclick=()=>copy(SHARE_VIEW+"?id="+id);
+      box.querySelector("#shLink").onclick=()=>copy(shareViewUrl(id,hk));
+      listEl=box.querySelector("#shList");loadList();
     }catch(e){console.warn("share",e);go.disabled=false;go.textContent="產生分享連結與查看碼";toast("分享失敗："+(e.message||e))}};
 }

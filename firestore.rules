@@ -94,7 +94,8 @@ service cloud.firestore {
         || (resource.data.revoked == false && resource.data.expires > request.time
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['viewCount','lastView'])
             && request.resource.data.viewCount == resource.data.viewCount + 1
-            && request.resource.data.lastView == request.time);
+            && request.resource.data.lastView == request.time
+            && (!('lastView' in resource.data) || request.time > resource.data.lastView + duration.value(60, 's')));
       allow delete: if request.auth != null && resource.data.owner == request.auth.uid;
     }
   }
