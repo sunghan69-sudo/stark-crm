@@ -321,19 +321,21 @@ async function openShareDialog(c){if(S.mode!=="cloud"){toast("分享功能需要
 }
 
 /* ========== 投資型報告分享（同健檢分享的加密＋電子名片流程；僅管理員的投資型客戶報表）==========
-   內容只有：總投入、目前現值、累計已領配息、投報率（含息），以及標的配置與各標的報酬率圖表。 */
+   內容只有：總投入、目前現值、累計已領配息、投報率（含息）、標的配置圖表，以及近三期配息明細。 */
 function invSnapCustomer(cu,R){const nm=c=>(R.names&&R.names[c])||c;const by={};
-  (cu.policies||[]).forEach(p=>{const k=p.ccy||"新臺幣";const b=by[k]=by[k]||{ccy:k,usd:k==="美金",inv:0,val:0,cost:0,dist:0,funds:{}};
+  (cu.policies||[]).forEach(p=>{const k=p.ccy||"新臺幣";const b=by[k]=by[k]||{ccy:k,usd:k==="美金",inv:0,val:0,cost:0,dist:0,funds:{},dl:[]};
+    (p.dist||[]).filter(d=>d.st==="已完成").forEach(d=>b.dl.push({date:String(d.date||""),name:nm(d.code),amt:+d.amtP||0,cash:+d.cash||0,rein:+d.rein||0}));
     b.inv+=(p.prem||[]).reduce((s,x)=>s+(+x.amt||0),0);
     b.dist+=(p.dist||[]).filter(d=>d.st==="已完成").reduce((s,d)=>s+(+d.amtP||0),0);
     (p.funds||[]).forEach(f=>{b.val+=(+f.val||0);b.cost+=(+f.cost||0);const g=b.funds[f.code]=b.funds[f.code]||{name:nm(f.code),val:0,cost:0};g.val+=(+f.val||0);g.cost+=(+f.cost||0)})});
   return Object.values(by).map(b=>({ccy:b.ccy,usd:b.usd,inv:b.inv,val:b.val,dist:b.dist,roi:b.inv>0?(b.val+b.dist-b.inv)/b.inv:null,
+    recent:(()=>{const ms=[...new Set(b.dl.map(d=>d.date.slice(0,6)).filter(Boolean))].sort().slice(-3).reverse();return ms.map(m=>{const it=b.dl.filter(d=>d.date.slice(0,6)===m).sort((x,y)=>x.date.localeCompare(y.date));return {m,total:it.reduce((a,d)=>a+d.amt,0),items:it}})})(),
     funds:Object.values(b.funds).filter(f=>f.val>0).sort((a,c)=>c.val-a.val).map(f=>({name:f.name,val:f.val,pct:b.val?f.val/b.val:0,ret:f.cost>0?f.val/f.cost-1:null}))})).filter(x=>x.inv||x.val)}
 async function openInvShareDialog(cu){if(S.mode!=="cloud"){toast("分享功能需要雲端模式");return}const R=S.invReport;if(!R)return;
   const mt=invMatch(cu);const dispName=mt.length===1?mt[0].name:String(cu.name||"");
   const box=document.createElement("div");
   box.innerHTML=`<div class="mask"><div class="modal sm"><div class="mh"><b>📤 分享投資帳戶報告</b><button class="btn ghost x" data-x>✕</button></div><div class="mb" id="ivBody">
-    <div class="hint" style="margin-bottom:10px">客戶看到的只有：總投入、目前現值、累計已領配息、投報率（含息），以及標的配置圖表。資料日期 ${esc(R.date||"")}。</div>
+    <div class="hint" style="margin-bottom:10px">客戶看到的只有：總投入、目前現值、累計已領配息、投報率（含息）、標的配置圖表，以及近三期配息明細。資料日期 ${esc(R.date||"")}。</div>
     <label style="display:block;margin-bottom:8px">客戶稱呼 <input class="inp" id="ivName" value="${esc(dispName)}" style="width:auto;display:inline-block"></label>
     <label style="display:block;margin-bottom:12px">有效期限 <select class="inp" id="ivDays" style="width:auto;display:inline-block"><option value="7">7 天</option><option value="30" selected>30 天</option><option value="90">90 天</option></select></label>
     <button class="btn p" id="ivGo" style="width:100%">產生分享連結與查看碼</button></div></div></div>`;
