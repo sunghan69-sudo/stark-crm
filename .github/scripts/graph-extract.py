@@ -3,5 +3,8 @@ import os, re
 h = open('www/index.html', encoding='utf-8').read()
 blocks = re.findall(r'<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>', h, re.S | re.I)
 os.makedirs('graphify-src', exist_ok=True)
+import glob
+for f in sorted(glob.glob('www/js/*.js')):
+    blocks.append(open(f, encoding='utf-8').read())
 open('graphify-src/index.inline.js', 'w', encoding='utf-8').write('\n\n'.join(blocks))
 print(f'extracted {len(blocks)} script block(s)')

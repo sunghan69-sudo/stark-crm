@@ -28,7 +28,7 @@ jobs:
           if [ -z "$BEFORE" ] || ! git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then BEFORE="HEAD~1"; fi
           FILES=$(git diff --name-only "$BEFORE" HEAD || true)
           echo "$FILES"
-          if echo "$FILES" | grep -Eq '^(www/index\.html|www/sw\.js|www/app-update\.js|www/firebase-config\.js|www/manifest\.webmanifest|www/bridge\.html|www/vendor/|www/calc/|www/icons/|www/media/|assets/|capacitor\.config\.json|package\.json|keystore/|\.github/workflows/build\.yml)'; then echo "app=true" >> $GITHUB_OUTPUT; else echo "app=false" >> $GITHUB_OUTPUT; fi
+          if echo "$FILES" | grep -Eq '^(www/index\.html|www/js/|www/css/|www/sw\.js|www/app-update\.js|www/firebase-config\.js|www/manifest\.webmanifest|www/bridge\.html|www/vendor/|www/calc/|www/icons/|www/media/|assets/|capacitor\.config\.json|package\.json|keystore/|\.github/workflows/build\.yml)'; then echo "app=true" >> $GITHUB_OUTPUT; else echo "app=false" >> $GITHUB_OUTPUT; fi
 
   android:
     name: 編譯 APK
