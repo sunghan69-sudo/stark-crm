@@ -1779,6 +1779,7 @@ function openProductEditor(x,isNew){
    <div class="row" style="margin:14px 0 6px"><b>給付規則</b><span class="sub">保額×倍數：例如住院日額 1 倍、加護病房 2 倍；範圍：手術 1～30 倍</span><span class="sp"></span><label class="sub" style="white-space:nowrap"><input type="checkbox" id="showAll" ${x.rules.some(r=>r.mode)?"":"checked"}> 顯示全部項目</label><label class="sub">試算保額 <input class="inp" id="testAmt" style="width:110px;display:inline-block" placeholder="例：1000 或 50萬"></label></div>
    <div style="max-height:46vh;overflow:auto;border:1px solid var(--line);border-radius:10px"><table class="tbl ruletbl ${x.rules.some(r=>r.mode)?"onlyfilled":""}" id="ruleTbl"><thead><tr><th>項目</th><th>計算方式</th><th>倍數／金額</th><th>上限倍數</th><th>計畫別</th><th>說明／出處</th></tr></thead><tbody>${rows}</tbody></table></div>
    <div id="testOut" class="hint" style="margin-top:8px"></div>
+   ${rtView(x)}
    <div class="row" style="margin:16px 0 6px"><b>💰 年金／生存金排程</b><span class="sub">有「每幾年可領」的還本、年金、滿期金在這裡設定，報表會依年份列出</span><span class="sp"></span><button class="btn sm" id="annAdd">＋ 新增一列</button></div>
    <div style="border:1px solid var(--line);border-radius:10px;overflow:auto"><table class="tbl" id="annTbl"><thead><tr><th>名稱</th><th>每幾年</th><th>第幾保單年度起</th><th>到第幾年度</th><th>金額</th><th>單位</th><th>計畫別</th><th></th></tr></thead><tbody></tbody></table></div>
    <div class="hint" style="margin-top:4px">例：每 2 年領保額 10% → 每幾年 2、起 2、到（空白＝終身，算到 110 歲）、金額 0.1、單位「×保額」；滿期金 → 每幾年 1、起 20、到 20、金額 1。</div></div>
@@ -1913,15 +1914,34 @@ function ageY(c,Y){const b=pd(c&&c.birthday);return b?Y-b.getFullYear():null}
 /* 保障到幾歲：手填優先；名稱寫「至/到XX歲」「XX歲滿期」；終身→110；一年一續附約→75；定期／年期型→投保年齡＋年期（缺生日回 null＝投保後 N 年）；其餘→110 */
 function cathayPeriod(c,p){const no=String(p.policyNo||"").trim().toUpperCase();const mp=c&&c.medPeriods&&c.medPeriods[no];if(!mp)return null;const nn=t=>String(t||"").replace(/[\s()（）\-－]/g,"");const n=nn(stripCode(p.product||""));if(!n)return null;const k=Object.keys(mp).find(k=>k===n||k.startsWith(n)||n.startsWith(k));return k?mp[k]:null}
 function covEndAge(c,p){if(num(p.coverTo))return num(p.coverTo);const cp=cathayPeriod(c,p);if(cp)return cp[1];const n=String(p.product||"");const m=n.match(/(?:至|到)\s*(\d{2,3})\s*歲|(\d{2,3})\s*歲\s*(?:滿期|屆滿|期滿)/);if(m)return +(m[1]||m[2]);
-  if(/終身/.test(n))return 110;const py=num(p.payYears);if(p.rider&&py<=1&&!/豁免/.test(n))return 75;
+  if(/終身/.test(n))return 110;const py=num(p.payYears);if(p.rider&&py<=1&&!/豁免/.test(n)){const rt=rtOf(p);const am=rt&&parseInt(String(rt.ageMax||"").replace(/[^0-9]/g,""),10);return am>=50&&am<=110?am:75}
   if(isTerm(p)){const sa=startAge(c,p);return sa==null?null:Math.min(110,sa+py)}return 110}
 function covPeriodText(c,p){const sa=startAge(c,p),ea=covEndAge(c,p);if(ea==null)return `投保後 ${num(p.payYears)} 年`;return sa!=null?`${sa}歲~${ea}歲`:`至 ${ea} 歲`}
 function covEndAuto(c,p){const t=p.coverTo;p.coverTo="";const v=covEndAge(c,p);p.coverTo=t;return v}
 /* 某一保單項目在西元年 Y 的應繳年繳保費（以保單年度估算；一年一續附約以現行保費續繳至保障屆滿） */
+/* ===== 費率表：一年一續醫療附約依保險年齡調整保費 =====
+   商品庫 rateTable：{unit,ageMax,tables:[{plan,variant,rows:[{a0,a1,m,f}]}],noClaim:{years:3,ratio:0.5},source,verified}
+   推估方式：以客戶現在的下期保費為基準，乘上「目標年度費率 ÷ 現在費率」，自動吸收繳別係數、折扣等差異。 */
+function insAgeAt(c,d){const b=pd(c&&c.birthday);if(!b||!d)return null;let m=(d.getFullYear()-b.getFullYear())*12+(d.getMonth()-b.getMonth());if(d.getDate()<b.getDate())m--;if(m<0)return 0;const y=Math.floor(m/12),r=m-y*12;return y+(r>6||(r===6&&d.getDate()!==b.getDate())?1:0)}
+function annivIn(p,Y){const st=pd(p.start);if(!st)return null;const md=new Date(Y,st.getMonth()+1,0).getDate();return new Date(Y,st.getMonth(),Math.min(st.getDate(),md))}
+function rtOf(p){if(!p||!p.rider||num(p.payYears)>1||/豁免/.test(p.product||""))return null;const x=matchProduct(p);return x&&x.rateTable&&(x.rateTable.tables||[]).length?x.rateTable:null}
+function rtTable(rt,p){const ts=rt.tables||[];if(ts.length===1)return ts[0];const nn=t=>String(t||"").toUpperCase().replace(/計[畫劃]別?|PLAN|\s|日額|元|,/g,"");const hay=nn(p.sumText)+" "+nn(p.product);
+  const ok=ts.filter(t=>!t.variant||/年繳|^$/.test(t.variant));const pool=ok.length?ok:ts;let best=pool.find(t=>{const k=nn(t.plan);return k&&new RegExp("(^|[^0-9A-Z])"+k.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+"([^0-9A-Z]|$)").test(hay)});
+  if(!best){const amt=num(String(p.sumText||"").replace(/[^0-9]/g,""));if(amt)best=pool.find(t=>num(String(t.plan).replace(/[^0-9]/g,""))===amt)}return best||pool[0]}
+function rtRate(c,t,a){if(a==null||!t)return null;const rows=t.rows||[];if(!rows.length)return null;let r=rows.find(x=>a>=x.a0&&a<=x.a1);if(!r&&a<rows[0].a0)r=rows[0];if(!r&&a>rows[rows.length-1].a1)r=rows[rows.length-1];if(!r)return null;return num(c&&c.gender==="女"?r.f:r.m)||num(r.m)||null}
+function rtHeld(p,d){const st=pd(p.start);if(!st||!d)return 0;let y=d.getFullYear()-st.getFullYear();if(d.getMonth()<st.getMonth()||(d.getMonth()===st.getMonth()&&d.getDate()<Math.min(st.getDate(),new Date(d.getFullYear(),d.getMonth()+1,0).getDate())))y--;return y}
+function rtFactor(rt,p,d){const nc=rt.noClaim;return nc&&rtHeld(p,d)>=(nc.years||3)?(nc.ratio||0.5):1}
+/* 一年一續附約在西元年 Y 的年繳保費（有費率表才回數字，否則 null） */
+function rtPremY(c,p,Y,ann){const rt=rtOf(p);if(!rt||!pd(c&&c.birthday))return null;const t=rtTable(rt,p);
+  const now=today();const st=pd(p.start);let ref=annivIn(p,now.getFullYear());if(ref<now&&fq(p)===12)ref=annivIn(p,now.getFullYear()+1);if(ref>now&&fq(p)!==12)ref=annivIn(p,now.getFullYear()-1);if(ref<st)ref=st;
+  const r0=rtRate(c,t,insAgeAt(c,ref))*rtFactor(rt,p,ref);const dY=annivIn(p,Y);const r1=rtRate(c,t,insAgeAt(c,dY))*rtFactor(rt,p,dY);if(!r0||!r1)return null;return Math.round(ann*r1/r0)}
+function rtView(x){const rt=x&&x.rateTable;if(!rt||!(rt.tables||[]).length)return "";const ts=rt.tables;const t=ts.find(t=>!t.variant||/年繳/.test(t.variant))||ts[0];
+  return `<details style="margin-top:14px;border:1px solid var(--line);border-radius:10px;padding:8px 12px"><summary><b>📈 費率表</b> <span class="sub">${ts.length} 組（${esc(ts.map(t=>t.plan||"不分計畫").slice(0,6).join("、"))}${ts.length>6?"…":""}）・單位 ${esc(rt.unit||"")}${rt.noClaim?`・連續 ${rt.noClaim.years} 年無理賠保費 ×${rt.noClaim.ratio}`:""}${rt.verified?"・✓ Gemini 已核對":""}</span></summary>
+  <div class="sub" style="margin:6px 0">${esc(t.plan||"")} ${esc(t.variant||"")}（年繳，元）</div><div style="overflow:auto;max-height:240px"><table class="tbl"><thead><tr><th>保險年齡</th><th>男</th><th>女</th></tr></thead><tbody>${(t.rows||[]).map(r=>`<tr><td>${r.a0===r.a1?r.a0:r.a0+"～"+r.a1}</td><td>${fmt(r.m)}</td><td>${fmt(r.f)}</td></tr>`).join("")}</tbody></table></div>${rt.source?`<div class="hint">來源：${esc(rt.source)}</div>`:""}${rt.notes?`<div class="hint">${esc(rt.notes)}</div>`:""}</details>`}
 function premInYear(c,p,grp,Y){if(!active(p))return 0;const st=pd(p.start);if(!st)return 0;const k=Y-st.getFullYear()+1;if(k<1)return 0;const f=fq(p);
   if(!f)return k===1?num(p.premium):0;const ann=annualRaw(p);if(!ann)return 0;const py=num(p.payYears);const n=String(p.product||"");
   if(/豁免/.test(n)&&py<=1){const main=(grp||[]).find(x=>!x.rider);const mpy=main?num(main.payYears):0;const mst=main?pd(main.start):null;if(mpy>1&&mst)return (Y-mst.getFullYear()+1)<=mpy?ann:0;return k<=20?ann:0}
-  if(py>1)return k<=py?ann:0;const a=ageY(c,Y);const e=covEndAge(c,p);if(a==null||e==null)return k<=30?ann:0;return a<=e?ann:0}
+  if(py>1)return k<=py?ann:0;const a=ageY(c,Y);const e=covEndAge(c,p);if(a==null||e==null)return k<=30?ann:0;if(a>e)return 0;const rv=rtPremY(c,p,Y,ann);return rv!=null?rv:ann}
 /* 匯入國泰健檢的逐年身故明細：存在客戶上，以保單號碼為 key */
 function applyCathayCov(tgt,data,name,nGroups){const cc=data&&data.cathayCov||{};let src=cc[name];const ks=Object.keys(cc);if(!src&&ks.length===1&&nGroups===1)src=cc[ks[0]];if(!src||!Object.keys(src).length)return;
   tgt.cathayCov=Object.assign({},tgt.cathayCov||{},src);tgt.cathayCovAt=ds(today());
@@ -1949,7 +1969,7 @@ function inCover(c,p,Y){if(!inForce(p))return false;const st=pd(p.start);if(!st|
 function yrRange(members){const y0=today().getFullYear();let minAge=200;members.forEach(c=>{const a=age(c.birthday);if(a!==""&&a<minAge)minAge=a});if(minAge===200)minAge=40;const n=Math.max(30,Math.min(100-minAge,70)+1);return Array.from({length:n},(_,i)=>y0+i)}
 function chunkRows(rows,per){if(per>=30&&rows.length<=Math.round(per*1.4))return [rows];const o=[];for(let i=0;i<rows.length;i+=per)o.push(rows.slice(i,i+per));return o.length?o:[[]]}
 function wanS(v){return v?(v>=10000?cu(v/10000).toLocaleString("zh-TW")+"萬":cu(v).toLocaleString("zh-TW")+"元"):""}
-const YR_NOTE=`<div class="rnote">＊有匯入國泰健檢的保單採用國泰逐年保費（含非平準型附約保費）；投資型保單繳費彈性，不列入預估。其他保單以保單年度推估、未含保費調整：一年一續附約以現行保費估算至保障屆滿（未填時預設 75 歲），實際保費依年齡調整。外幣依設定匯率換算新台幣加總。保障期間可在各保單「保障至（歲）」修正。</div>`;
+const YR_NOTE=`<div class="rnote">＊有匯入國泰健檢的保單採用國泰逐年保費（含非平準型附約保費）；投資型保單繳費彈性，不列入預估。其他保單以保單年度推估：一年一續附約若商品庫已建費率表，依每年保險年齡套用費率表推估（以現行保費為基準，並依條款套用無理賠保費減免，假設未申請理賠），未建費率表者以現行保費估算；均算至保障屆滿（未填時預設 75 歲）。續保保費以保險公司當時費率為準。外幣依設定匯率換算新台幣加總。保障期間可在各保單「保障至（歲）」修正。</div>`;
 function premGroupY(c,items,Y,twd){if(items.some(p=>/變額|投資|萬能/.test(p.product||"")||p.type==="投資型"))return 0;const no=String((items[0]||{}).policyNo||"").trim().toUpperCase();const py=no&&(c.premYears||{})[no];const sn=(c.deathYearsSt||{})[no];
   if(py&&(!sn||sn===dyStatus(items))){const ks=Object.keys(py).filter(k=>/^\d+$/.test(k)).map(Number);const roc=Y-1911;if(roc>=Math.min(...ks)&&roc<=Math.max(...ks))return (py[roc]||0)*(twd&&py.usd?usdRate():1)}
   else if(c.premYears&&Object.keys(c.premYears).length&&c.cathayCov&&c.cathayCov[no]&&(!sn||sn===dyStatus(items))){const roc=Y-1911;const any=Object.values(c.premYears)[0];const ks=Object.keys(any).filter(k=>/^\d+$/.test(k)).map(Number);if(roc<=Math.max(...ks))return 0}
