@@ -110,7 +110,7 @@ function ivrDonut(fs){const R=70,r=44,C=90;let a=-Math.PI/2,out="";fs.forEach((f
 function invReportHtml(groups,date){const mm=m=>{const p=String(m).split("/");return p.length>1?"民國 "+p[0]+" 年 "+(+p[1])+" 月":m};
   groups=groups||[];if(!groups.length)return `<div class="sub">尚無投入資料</div>`;
   return `<div class="ivr">${groups.map(g=>{const u=g.usd;const unit=u?"美元":"元";
-    let h=`<h3>${esc(g.ccy)}帳戶</h3><div class="sheet"><div class="tiles">
+    let h=`<h3>${g.title?esc(g.title)+(g.sub?`<small>${esc(g.sub)}</small>`:""):esc(g.ccy)+"帳戶"}</h3><div class="sheet"><div class="tiles">
       <div class="tile"><span>① 總投入</span><b>${invN(g.inv,u)}</b><span>${unit}</span></div>
       <div class="tile"><span>② 目前現值</span><b>${invN(g.val,u)}</b><span>${unit}</span></div>
       <div class="tile"><span>③ 累計已領配息</span><b>${invN(g.dist,u)}</b><span>${unit}</span></div>
@@ -124,9 +124,14 @@ function vInv(){if(!canInv())return vDash();const R=S.invReport;
   <div class="banner" style="background:#fff7ec;border-color:#f3d6ad;color:#8a5a14">🔒 僅管理員帳號可見。客戶資料只存在你自己的雲端帳號，不會出現在其他使用者的系統或公開的程式碼裡。</div>`;
   if(!R)return head+`<div class="card empty"><b>還沒有報表資料</b>按右上角「匯入報表資料」，選擇 Claude 產生的「投資型客戶報表資料_日期.json」。</div>`;
   const q=invQ.trim();const list=(R.customers||[]).filter(cu=>!q||(cu.name||"").includes(q)||(cu.id||"").includes(q.toUpperCase())||(cu.policies||[]).some(p=>(p.no||"").includes(q.toUpperCase())));
-  const sumRow=cu=>{const ps=cu.policies||[];const by={};ps.forEach(p=>{const k=p.ccy;by[k]=by[k]||{inv:0,val:0,dist:0};by[k].inv+=(p.prem||[]).reduce((s,x)=>s+(+x.amt||0),0);by[k].val+=(p.funds||[]).reduce((s,x)=>s+(+x.val||0),0);by[k].dist+=(p.dist||[]).filter(d=>d.st==="已完成").reduce((s,d)=>s+(+d.amtP||0),0)});
+  const sumRow=cu=>{const ps=cu.policies||[];const calc=p=>({inv:(p.prem||[]).reduce((s,x)=>s+(+x.amt||0),0),val:(p.funds||[]).reduce((s,x)=>s+(+x.val||0),0),dist:(p.dist||[]).filter(d=>d.st==="已完成").reduce((s,d)=>s+(+d.amtP||0),0)});
+    const by={};ps.forEach(p=>{const k=p.ccy,c=calc(p);by[k]=by[k]||{inv:0,val:0,dist:0};by[k].inv+=c.inv;by[k].val+=c.val;by[k].dist+=c.dist});
     const rows=Object.entries(by);if(!rows.length)return `<div class="sub">尚無投入資料</div>`;
-    return `<table class="invsum"><thead><tr><th>幣別</th><th class="r">投入</th><th class="r">目前價值</th><th class="r">已領配息</th><th class="r">損益(含息)</th></tr></thead><tbody>${rows.map(([k,v])=>{const u=k==="美金";const pl=v.val+v.dist-v.inv;const cls=pl>0?"mup":pl<0?"mdn":"";return `<tr><td><span class="tag">${esc(k)}</span></td><td class="r">${invN(v.inv,u)}</td><td class="r">${invN(v.val,u)}</td><td class="r dist">${invN(v.dist,u)}</td><td class="r ${cls}">${pl>0?"+":""}${invN(pl,u)}</td></tr>`}).join("")}</tbody></table>`};
+    const tr=(lab,k,v,b)=>{const u=k==="美金";const pl=v.val+v.dist-v.inv;const cls=pl>0?"mup":pl<0?"mdn":"";const w=b?"font-weight:700":"";return `<tr style="${w}"><td>${lab}</td><td class="r">${invN(v.inv,u)}</td><td class="r">${invN(v.val,u)}</td><td class="r dist">${invN(v.dist,u)}</td><td class="r ${cls}">${pl>0?"+":""}${invN(pl,u)}</td></tr>`};
+    const multi=ps.length>1;
+    const body=multi?ps.map(p=>tr(`<div style="font-size:13px;line-height:1.3">${esc(p.product||"")}</div><div class="sub mono" style="font-size:12px">${esc(p.no||"")} <span class="tag">${esc(p.ccy)}</span></div>`,p.ccy,calc(p),false)).join("")+rows.map(([k,v])=>tr(`合計 <span class="tag">${esc(k)}</span>`,k,v,true)).join("")
+      :rows.map(([k,v])=>tr(`<span class="tag">${esc(k)}</span>`,k,v,false)).join("");
+    return `<table class="invsum"><thead><tr><th>${multi?"保單":"幣別"}</th><th class="r">投入</th><th class="r">目前價值</th><th class="r">已領配息</th><th class="r">損益(含息)</th></tr></thead><tbody>${body}</tbody></table>`};
   return head+`<div class="card"><input class="inp" id="invQ" placeholder="搜尋客戶姓名、ID 或保單號碼" value="${esc(invQ)}"></div>
   ${list.map(cu=>{const mt=invMatch(cu);return `<details class="card" style="padding:0"><summary style="cursor:pointer;padding:14px 16px;list-style:none"><div class="row" style="justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px"><div style="display:flex;align-items:center;flex-wrap:wrap;gap:6px"><b style="font-size:18px">${esc(cu.name)}</b> <span class="sub mono" style="font-size:13px">${esc(cu.id)}</span> <span class="tag">${(cu.policies||[]).length} 張保單</span>${mt.length?mt.map(c=>`<span class="tag g" style="display:inline-flex;align-items:center;gap:5px">CRM：${esc(c.name)}<span data-act="invExcl" data-cu="${esc(cu.id)}" data-cid="${esc(c.id)}" title="移除這個對應" style="cursor:pointer;font-weight:bold;opacity:.55;padding:0 2px">✕</span></span>`).join(""):`<span class="tag">CRM 未對應</span>`}</div><span class="sub" style="font-size:12px;white-space:nowrap">明細 ▾</span></div><div style="margin-top:10px;overflow-x:auto">${sumRow(cu)}</div></summary>
   <div style="padding:0 16px 14px">${mt.length?`<div class="row" style="gap:8px;margin-bottom:6px;align-items:center">${mt.map(c=>`<button class="btn sm ghost" data-act="openClient" data-id="${c.id}" data-tab="pol">開啟 ${esc(c.name)} 客戶資料 ›</button>`).join("")}${(S.invExclude||[]).some(k=>k.startsWith(String(cu.id)+"|"))?`<button class="btn sm ghost" data-act="invIncl" data-cu="${esc(cu.id)}" style="color:#0f7c8a">↩ 還原已移除的對應</button>`:""}</div>`:`${(S.invExclude||[]).some(k=>k.startsWith(String(cu.id)+"|"))?`<div class="row" style="margin-bottom:6px"><button class="btn sm ghost" data-act="invIncl" data-cu="${esc(cu.id)}" style="color:#0f7c8a">↩ 還原已移除的對應</button></div>`:""}`}
@@ -340,8 +345,9 @@ async function openShareDialog(c){if(S.mode!=="cloud"){toast("分享功能需要
 
 /* ========== 投資型報告分享（同健檢分享的加密＋電子名片流程；僅管理員的投資型客戶報表）==========
    內容只有：總投入、目前現值、累計已領配息、投報率（含息）、標的配置圖表，以及近三期配息明細。 */
-function invSnapCustomer(cu,R){const nm=c=>(R.names&&R.names[c])||c;const by={};
-  (cu.policies||[]).forEach(p=>{const k=p.ccy||"新臺幣";const b=by[k]=by[k]||{ccy:k,usd:k==="美金",inv:0,val:0,cost:0,dist:0,funds:{},dl:[]};
+function invPolTag(p){const no=String(p.no||"");return no?"保單 ****"+no.slice(-4):"保單"}
+function invSnapGroups(pols,R){const nm=c=>(R.names&&R.names[c])||c;const by={};
+  (pols||[]).forEach(p=>{const k=p.ccy||"新臺幣";const b=by[k]=by[k]||{ccy:k,usd:k==="美金",inv:0,val:0,cost:0,dist:0,funds:{},dl:[]};
     (p.dist||[]).filter(d=>d.st==="已完成").forEach(d=>b.dl.push({date:String(d.date||""),name:nm(d.code),amt:+d.amtP||0,cash:+d.cash||0,rein:+d.rein||0}));
     b.inv+=(p.prem||[]).reduce((s,x)=>s+(+x.amt||0),0);
     b.dist+=(p.dist||[]).filter(d=>d.st==="已完成").reduce((s,d)=>s+(+d.amtP||0),0);
@@ -349,6 +355,12 @@ function invSnapCustomer(cu,R){const nm=c=>(R.names&&R.names[c])||c;const by={};
   return Object.values(by).map(b=>({ccy:b.ccy,usd:b.usd,inv:b.inv,val:b.val,dist:b.dist,roi:b.inv>0?(b.val+b.dist-b.inv)/b.inv:null,
     recent:(()=>{const ms=[...new Set(b.dl.map(d=>d.date.slice(0,6)).filter(Boolean))].sort().slice(-3).reverse();return ms.map(m=>{const it=b.dl.filter(d=>d.date.slice(0,6)===m).sort((x,y)=>x.date.localeCompare(y.date));return {m,total:it.reduce((a,d)=>a+d.amt,0),items:it}})})(),
     funds:Object.values(b.funds).filter(f=>f.val>0).sort((a,c)=>c.val-a.val).map(f=>({name:f.name,val:f.val,pct:b.val?f.val/b.val:0,ret:f.cost>0?f.val/f.cost-1:null}))})).filter(x=>x.inv||x.val)}
+/* 一張保單：依幣別合併（舊版）；兩張以上：先列各幣別「全部保單合計」（只有四格數字），再逐張保單分別列出完整內容 */
+function invSnapCustomer(cu,R){const ps=cu.policies||[];if(ps.length<2)return invSnapGroups(ps,R);
+  const live=ps.map(p=>({p,g:invSnapGroups([p],R)})).filter(x=>x.g.length);if(live.length<2)return invSnapGroups(ps,R);
+  const tot=invSnapGroups(ps,R).map(g=>{const n=live.filter(x=>(x.p.ccy||"新臺幣")===g.ccy).length;return Object.assign({},g,{total:true,title:"全部保單合計（"+g.ccy+"）",sub:n+" 張保單加總",funds:[],recent:[]})});
+  const per=[];live.forEach(x=>x.g.forEach(g=>per.push(Object.assign(g,{title:String(x.p.product||"投資型保單"),sub:invPolTag(x.p)+"・"+g.ccy+(x.p.eff?"・生效日 "+x.p.eff:"")}))));
+  return tot.concat(per)}
 async function openInvShareDialog(cu){if(S.mode!=="cloud"){toast("分享功能需要雲端模式");return}const R=S.invReport;if(!R)return;
   const mt=invMatch(cu);const dispName=mt.length===1?mt[0].name:String(cu.name||"");
   const box=document.createElement("div");
