@@ -251,7 +251,7 @@ function openReport(members,opt){
   const pb=ov.querySelector("[data-pdf]");if(pb)pb.onclick=async()=>{pb.disabled=true;pb.textContent="產生中…";
     const tr=host.style.transform;host.style.transform="none";
     try{const {jsPDF}=window.jspdf;const pdf=new jsPDF({unit:"pt",format:"a4"});
-      for(let i=0;i<pages.length;i++){const cv=await window.html2canvas(pages[i],{scale:2,backgroundColor:"#ffffff",useCORS:true});if(i)pdf.addPage();pdf.addImage(cv.toDataURL("image/jpeg",0.92),"JPEG",0,0,595.28,841.89)}
+      for(let i=0;i<pages.length;i++){const cv=await window.html2canvas(pages[i],{scale:2,backgroundColor:"#ffffff",useCORS:true,onclone:d=>d.querySelectorAll(".col.rmt").forEach(e=>e.classList.add("err"))});if(i)pdf.addPage();pdf.addImage(cv.toDataURL("image/jpeg",0.92),"JPEG",0,0,595.28,841.89)}
       const fname=`保單健檢_${members[0].name}_${ds(today())}.pdf`;
       const Cap=window.Capacitor,FS=Cap&&Cap.Plugins&&Cap.Plugins.Filesystem,SH=Cap&&Cap.Plugins&&Cap.Plugins.Share;
       if(Cap&&Cap.isNativePlatform&&Cap.isNativePlatform()&&FS&&SH){const b64=pdf.output("datauristring").split(",")[1];const w=await FS.writeFile({path:fname,data:b64,directory:"CACHE"});await SH.share({title:fname,url:w.uri,dialogTitle:"分享保單健檢報表"})}

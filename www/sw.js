@@ -1,5 +1,5 @@
-const CACHE="stark-crm-v100";
-const ASSETS=["./","./index.html","./css/app.css?v=100","./js/01-core.js?v=100","./js/02-store.js?v=100","./js/03-views.js?v=100","./js/04-client.js?v=100","./js/05-products.js?v=100","./js/06-report.js?v=100","./js/07-import.js?v=100","./js/08-modules.js?v=100","./js/09-boot.js?v=100","./manifest.webmanifest","./firebase-config.js","./vendor/firebase-app-compat.js","./vendor/firebase-auth-compat.js","./vendor/firebase-firestore-compat.js","./vendor/stark-ai.js","./vendor/jspdf.umd.min.js","./vendor/html2canvas.min.js","./icons/icon-192.png","./icons/icon-512.png"];
+const CACHE="stark-crm-v101";
+const ASSETS=["./","./index.html","./css/app.css?v=101","./js/01-core.js?v=101","./js/02-store.js?v=101","./js/03-views.js?v=101","./js/04-client.js?v=101","./js/05-products.js?v=101","./js/06-report.js?v=101","./js/07-import.js?v=101","./js/08-modules.js?v=101","./js/09-boot.js?v=101","./manifest.webmanifest","./firebase-config.js","./vendor/firebase-app-compat.js","./vendor/firebase-auth-compat.js","./vendor/firebase-firestore-compat.js","./vendor/stark-ai.js","./vendor/jspdf.umd.min.js","./vendor/html2canvas.min.js","./icons/icon-192.png","./icons/icon-512.png"];
 self.addEventListener("install",e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS)).then(()=>self.skipWaiting()))});
 self.addEventListener("activate",e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
 self.addEventListener("fetch",e=>{

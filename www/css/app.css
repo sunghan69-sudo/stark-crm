@@ -149,6 +149,7 @@ input.inp:focus,select.inp:focus,textarea.inp:focus{outline:2px solid #bcd3ee;bo
 .rco{display:flex;align-items:center;justify-content:center;gap:8px;color:#0b6370;font-weight:900;font-size:17px;border-bottom:2px solid #0f7c8a;margin:10px 0 8px;padding-bottom:5px}
 .insco{margin-left:auto;display:inline-flex;align-items:center;gap:4px;font-size:12px;color:#555}
 .cob{display:inline-flex;align-items:center;justify-content:center;border-radius:6px;color:#fff;font-weight:800;letter-spacing:-.5px;flex:none;line-height:1}
+.col{display:inline-flex;align-items:center;flex:none;line-height:1;vertical-align:middle}.col img{display:block;width:auto;object-fit:contain}.col>.cob{display:none}.col.err img{display:none}.col.err>.cob{display:inline-flex}.con:has(>.col:not(.err))>.cnm{display:none}
 .con{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}.con.sm{gap:4px;font-size:inherit}
 .cohd{display:flex;align-items:center;gap:10px;margin:14px 0 6px;padding:6px 10px;background:var(--soft,#f2f6f9);border-radius:10px;font-size:15px}.cohd .sub{margin-left:auto}
 .a4 .insh{margin:4px 0 8px}.a4 .insh b{font-size:15px}
