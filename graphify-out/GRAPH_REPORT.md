@@ -1,17 +1,17 @@
-# Graph Report - stark-crm  (2026-12-02)
+# Graph Report - stark-crm  (2026-12-04)
 
 ## Corpus Check
-- 28 files · ~16,666 words
+- 28 files · ~16,697 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 5 file(s) not represented in the graph (top: (none) 2, .rules 1, .gs 1)
 
 ## Summary
-- 605 nodes · 1070 edges · 25 communities (20 shown, 5 thin omitted)
+- 608 nodes · 1076 edges · 25 communities (20 shown, 5 thin omitted)
 - Extraction: 94% EXTRACTED · 6% INFERRED · 0% AMBIGUOUS · INFERRED: 63 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `3d3a2f05`
+- Built from commit: `03a35f30`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -115,7 +115,7 @@ Nodes (36): agoTxt(), baseName(), cleanProdName(), CO_MAP, coKey(), computeFromP
 
 ### Community 16 - "01-core.js"
 Cohesion: 0.06
-Nodes (20): BANKS, CO_STYLE, copy(), COV, DEF_PROFILE, DEF_TPL, FREQ, FREQ_SHORT (+12 more)
+Nodes (21): BANKS, CO_LOGO, CO_STYLE, copy(), COV, DEF_PROFILE, DEF_TPL, FREQ (+13 more)
 
 ### Community 17 - "08-modules.js"
 Cohesion: 0.07
@@ -142,8 +142,8 @@ Cohesion: 0.25
 Nodes (9): byCompany(), fmt(), mainsOf(), polCo(), polCode(), policyGroups(), polKey(), sheetHtml() (+1 more)
 
 ### Community 23 - "esc"
-Cohesion: 0.33
-Nodes (7): coBadge(), coColor(), coName(), coShort(), esc(), parsePay(), payFields()
+Cohesion: 0.28
+Nodes (9): coBadge(), coBadgeTxt(), coColor(), coLogo(), coName(), coShort(), esc(), parsePay() (+1 more)
 
 ### Community 24 - "famMembers"
 Cohesion: 0.67
@@ -156,7 +156,7 @@ Nodes (3): famHead(), famMembers(), liveC()
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `active()` connect `04-client.js` to `03-views.js`, `06-report.js`, `01-core.js`, `08-modules.js`, `pd`, `num`, `sheetHtml`?**
-  _High betweenness centrality (0.322) - this node is a cross-community bridge._
+  _High betweenness centrality (0.323) - this node is a cross-community bridge._
 - **Are the 22 inferred relationships involving `active()` (e.g. with `annualSum()` and `cov()`) actually correct?**
   _`active()` has 22 INFERRED edges - model-reasoned connections that need verification._
 - **Should `with` be split into smaller, more focused modules?**
