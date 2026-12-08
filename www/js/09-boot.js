@@ -1,7 +1,7 @@
 /* 史塔克CRM｜啟動與事件：載入時執行的程式（依原本順序）、全站事件委派、路由與初始化。必須最後載入。 */
 "use strict";
 /* 載入檢查：任一模組沒載到（網路中斷）就停止啟動，提示重新整理，避免畫面半壞 */
-if(![typeof esc,typeof initStore,typeof vDash,typeof openClient,typeof vProducts,typeof buildReport,typeof openScan,typeof vInv].every(t=>t==="function")){
+if(![typeof esc,typeof initStore,typeof vDash,typeof openClient,typeof vProducts,typeof buildReport,typeof openScan,typeof vInv,typeof vLine].every(t=>t==="function")){
   document.body.innerHTML='<div style="font-family:system-ui;padding:40px 24px;text-align:center;color:#333"><h2 style="margin:0 0 8px">程式沒有完整載入</h2><p style="color:#666">可能是網路不穩，請重新整理一次。</p><button onclick="location.reload()" style="margin-top:12px;padding:10px 22px;border-radius:10px;border:0;background:#16324F;color:#fff;font-size:15px">重新整理</button></div>';
   throw new Error("STARK：模組載入不完整");
 }
@@ -65,6 +65,7 @@ window.addEventListener("hashchange",route);
   if(navEl)navEl.addEventListener("click",e=>{if(e.target.closest("a"))close()});
   window.addEventListener("hashchange",close);
 })();
+lcBind();
 document.addEventListener("click",async e=>{
   const el=e.target.closest("[data-act]");if(!el)return;const a=el.dataset.act;
   if(a==="maskClose"){if(e.target===el)closeModal();return}

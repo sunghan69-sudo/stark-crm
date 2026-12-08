@@ -17,7 +17,7 @@ function render(){
   if(S.mode==="loading"||(S.mode==="cloud"&&!S.loaded)){m.innerHTML=`<div class="empty"><b>載入中…</b>正在讀取你的客戶資料</div>`;return}
   const banner=S.mode==="local"?`<div class="banner">💾 目前為<b>本機模式</b>：資料只存在這台裝置。到「設定」可以改用雲端同步，或匯出備份。</div>`:"";
   if(S.view==="products"&&!canProd())S.view="dashboard";if(S.view==="invrep"&&!canInv())S.view="dashboard";
-  const fn={dashboard:vDash,clients:vClients,reminders:vRem,claims:vClaims,services:vSvc,ecard:vCard,marketing:vMkt,invrep:vInv,proposals:vProps,setup:vSetup,products:vProducts,admin:vAdmin}[S.view]||vDash;
+  const fn={dashboard:vDash,clients:vClients,linechat:vLine,reminders:vRem,claims:vClaims,services:vSvc,ecard:vCard,marketing:vMkt,invrep:vInv,proposals:vProps,setup:vSetup,products:vProducts,admin:vAdmin}[S.view]||vDash;
   const pendN2=S.isAdmin&&S.view!=="admin"?(S.apps||[]).filter(a=>a.status==="pending"&&!(S.members||{})[a.uid]).length+(S.resets||[]).filter(a=>a.status==="pending").length:0;
   m.innerHTML=banner+(pendN2?`<a href="#admin" class="banner" style="display:block;background:#fff4e5;border-color:#f7d9a8;color:#8a4b00;text-decoration:none">🔔 有 ${pendN2} 件申請（加入／重設密碼）等待你覆核，點這裡處理 ›</a>`:"")+fn();
 }

@@ -6,6 +6,7 @@
 const VIEWS=[
   {id:"dashboard",ic:"▦",n:"總覽",s:"總覽"},
   {id:"clients",ic:"👥",n:"客戶",s:"客戶"},
+  {id:"linechat",ic:"💬",n:"LINE 整理",s:"LINE"},
   {id:"reminders",ic:"🔔",n:"保單提醒",s:"提醒"},
   {id:"claims",ic:"🧮",n:"怎麼賠",s:"理賠"},
   {id:"ecard",ic:"🪪",n:"名片",s:"名片"},
