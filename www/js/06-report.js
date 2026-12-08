@@ -6,6 +6,8 @@
 /* ========== 保單健檢報表 ========== */
 function stripCode(n){return String(n||"").replace(/\s*[（(][A-Z0-9_]{1,6}[)）]\s*$/,"")}
 function companyLabel(n){n=(n||"").trim();return n?n.replace(/(人壽|產險|保險).*$/,"")+"保單":"保單"}
+/* 區間金額（例 1,000元~2,000元）在 ~ 後可換行，避免窄格被截成「…」 */
+function rvHtml(v){v=String(v);return v.includes("~")?`<span class="rv rrg">${v.split("~").map(esc).join("~<wbr>")}</span>`:`<span class="rv">${esc(v)}</span>`}
 function moneyCur(n,usd){return n||n===0?fmt(n)+(usd?"美元":""):""}
 function monthPlan(items){const m=Array(12).fill(0);const t=today();
   items.filter(active).forEach(p=>{const f=fq(p);const st=pd(p.start);if(!f||!st||!num(p.premium))return;const end=paidUpDate(p);if(end&&end<t)return;
@@ -21,7 +23,7 @@ function buildReport(members,opt){opt=opt||{};const SEC=opt.sec||[1,2,4];
   const blocks=[];if(SEC.includes(1)){
   byCompany(allPs).forEach(({co})=>{let first=true;
     members.forEach(c=>{const mine=(c.policies||[]).filter(p=>polCo(p)===co);if(!mine.length)return;
-      blocks.push(`${first?`<div class="rco">${coBadge(co,30)}<span>${esc(co)}</span></div>`:""}<div class="insh"><b>被保險人: ${esc(c.name)}</b>${c.gender?`<span>${c.gender==="女"?"小姐":"先生"}</span>`:""}${c.birthday?`<span>🎂 ${esc(rocBirth(c.birthday))}</span>`:""}<span class="insco">${coBadge(co,16)} ${esc(co)}</span></div>`);first=false;
+      blocks.push(`${first?`<div class="rco">${coBadge(co,30)}<span class="cnm">${esc(co)}</span></div>`:""}<div class="insh"><b>被保險人: ${esc(c.name)}</b>${c.gender?`<span>${c.gender==="女"?"小姐":"先生"}</span>`:""}${c.birthday?`<span>🎂 ${esc(rocBirth(c.birthday))}</span>`:""}<span class="insco">${coBadge(co,16)} ${esc(co)}</span></div>`);first=false;
       policyGroups(mine).forEach(g=>blocks.push(sheetHtml(c,g.items,{report:true})));
     })});
   sections.push({title:"契約內容一覽表-完整版",blocks:blocks.length?blocks:['<div class="empty">尚無保單資料</div>']});}
@@ -40,17 +42,17 @@ function buildReport(members,opt){opt=opt||{};const SEC=opt.sec||[1,2,4];
     const blocks=[`<div class="ovg">${cols.map(cl=>`<div class="ovcol">${cl.map(x=>x.html).join("")}</div>`).join("")}</div>`];
     sections.push({title:`${esc(c.name)} 的當年度保障總覽`,sub:"",blocks})});
   if(SEC.includes(2)){for(let i=0;i<members.length;i+=5){const cs=members.slice(i,i+5);
-    const cell=(c,key)=>{if(!c)return"";const p=covParts(c,key);const nt=noteHtml(p);return p.num?`<span class="rv">${esc(p.num)}</span>`:nt};
+    const cell=(c,key)=>{if(!c)return"";const p=covParts(c,key);const nt=noteHtml(p);return p.num?rvHtml(p.num):nt};
     const th=`<thead><tr><th colspan="2" class="rins">被保險人</th>${cs.map(c=>`<th class="rname">${c?esc(c.name):""}</th>`).join("")}</tr></thead>`;
     covdTables(`<colgroup><col style="width:40px"><col style="width:${cs.length>2?150:200}px"><col span="${cs.length}"></colgroup>`,th,cell,cs,"",true,[0,1]).forEach(t=>sections.push({title:"當年度保障總覽-完整版",sub:"",blocks:[String(t)]}))}}
   // 3. 當年度保障明細-完整版／其他保障明細-完整版（比照國泰：每頁 5 張保單）
   if(SEC.includes(3)){const main=[],other=[];
     const head=(us,withName)=>{const m=u=>u?(u.g.items.find(x=>!x.rider)||u.g.items[0]):null;const R=(lab,f,cls)=>`<tr class="${cls||""}"><th colspan="2" class="rhl">${lab}</th>${us.map(u=>`<td class="rhv">${u?f(u,m(u)):""}</td>`).join("")}</tr>`;
-      return `<thead>${withName?R("被保險人",u=>esc(u.c.name)):""}${R("保險公司",(u)=>`${coBadge(u.co,14)} ${esc(u.co)}`,"rhco")}${R("保單號碼",u=>esc(u.g.no||""))}${R("主約險種",(u,x)=>esc(stripCode(x.product||"")),"rhprod")}${R("繳費年期",(u,x)=>num(x.payYears)?String(num(x.payYears)).padStart(2,"0")+"年":"--")}${R("保額",(u,x)=>esc(sumLabel(x)))}${R("投保日期",(u,x)=>esc(rocDate(x.start)))}</thead>`};
+      return `<thead>${withName?R("被保險人",u=>esc(u.c.name)):""}${R("保險公司",(u)=>`<span class="con sm">${coBadge(u.co,14)}<span class="cnm">${esc(u.co)}</span></span>`,"rhco")}${R("保單號碼",u=>esc(u.g.no||""))}${R("主約險種",(u,x)=>esc(stripCode(x.product||"")),"rhprod")}${R("繳費年期",(u,x)=>num(x.payYears)?String(num(x.payYears)).padStart(2,"0")+"年":"--")}${R("保額",(u,x)=>esc(sumLabel(x)))}${R("投保日期",(u,x)=>esc(rocDate(x.start)))}</thead>`};
     const CG=`<colgroup><col style="width:40px"><col style="width:150px"><col span="5"></colgroup>`;
     members.forEach(c=>{const units=[];byCompany(c.policies||[]).forEach(({co,items})=>policyGroups(items).forEach(g=>{if(g.items.some(active))units.push({c,co,g})}));
       for(let i=0;i<Math.max(units.length,1);i+=5){const us=units.slice(i,i+5);while(us.length<5)us.push(null);
-        const cell=(u,key)=>{if(!u)return"";const p=covPartsPs(u.g.items,key,u.c);const nt=noteHtml(p);return p.num?`<span class="rv">${esc(p.num)}</span>`:nt};
+        const cell=(u,key)=>{if(!u)return"";const p=covPartsPs(u.g.items,key,u.c);const nt=noteHtml(p);return p.num?rvHtml(p.num):nt};
         covdTables(CG,head(us,false),cell,us," rpol",true,[0,1]).forEach(t=>main.push({title:`${esc(c.name)} 的當年度保障明細-完整版`,blocks:[String(t)]}));
         covdTables(CG,head(us,true),cell,us," rpol",true,[2]).forEach(t=>other.push({title:"其他保障明細-完整版",blocks:[String(t)]}))}});
     main.concat(other).forEach(x=>sections.push({title:x.title,sub:"",blocks:x.blocks}))}
@@ -65,8 +67,8 @@ function buildReport(members,opt){opt=opt||{};const SEC=opt.sec||[1,2,4];
     return {name:c.name,co:polCo(main),no:g.no,prod:stripCode(main.product),py:num(main.payYears)?String(num(main.payYears)).padStart(2,"0")+"年":(fq(main)===0?"--":""),sum:sumLabel(main),start:rocDate(main.start),fr:"主約："+(FREQ[fq(main)]||""),holder:main.holder||c.name,list:lst?moneyCur(lst,usd):"",ann:ann?moneyCur(ann,usd):"",pay:main.payMethod||"",m:m.map(v=>v?moneyCur(v,usd):""),usd}});
   const ROWS=[["保險公司","co"],["保單號碼","no"],["主約險種","prod"],["繳費年期","py"],["保額","sum"],["投保日期","start"],["繳別","fr"],["要保人","holder"],["表定保費","list"],["年繳保費","ann"],["繳費資訊","pay"]];
   const mtbl=(cs,totals)=>`<table class="rmon"><colgroup><col style="width:70px"><col span="6"></colgroup><thead><tr><th></th>${cs.map(x=>`<th class="rname">${x?esc(x.name):""}</th>`).join("")}</tr></thead><tbody>
-    ${ROWS.map(r=>`<tr class="${r[1]==="prod"?"rprod":""}"><th>${r[0]}</th>${cs.map(x=>`<td>${x?(r[1]==="co"&&x.co?`<span class="con sm">${coBadge(x.co,16)}<span>${esc(x.co)}</span></span>`:esc(x[r[1]])):""}</td>`).join("")}</tr>`).join("")}
-    <tr class="rmh"><td colspan="7">🪙 逐月保費</td></tr>
+    ${ROWS.map(r=>`<tr class="${r[1]==="prod"?"rprod":""}"><th>${r[0]}</th>${cs.map(x=>`<td>${x?(r[1]==="co"&&x.co?`<span class="con sm">${coBadge(x.co,16)}<span class="cnm">${esc(x.co)}</span></span>`:esc(x[r[1]])):""}</td>`).join("")}</tr>`).join("")}
+    <tr class="rmh"><td colspan="7">💰 逐月保費</td></tr>
     ${Array.from({length:12},(_,i)=>`<tr class="rmr"><th><span class="cal">${i+1} 月</span></th>${cs.map(x=>`<td>${x?esc(x.m[i]):""}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
   const all=colHtml.slice();
   for(let i=0;i<Math.max(all.length,1);i+=6){const cs=all.slice(i,i+6);while(cs.length<6)cs.push(null);sections.push({title:"逐月保費一覽表",blocks:[mtbl(cs)]})}
@@ -190,13 +192,13 @@ function deathSec(members,sections){const Ys=yrRange(members);const K=[["d_gen",
 function medRowsHtml(c){const act=new Set(policyGroups((c.policies||[]).filter(inForce)).map(g=>String(g.no||"").toUpperCase()));const rows=(c.medRows||[]).filter(r=>act.has(r.no));if(!rows.length)return null;
   const rd=t=>{const r=parseRange(t);return r?fmtRange(r):t};const blocks=[];const order=[];rows.forEach(r=>{const k=r.cat+"|"+r.item;if(!order.includes(k))order.push(k)});
   order.forEach(k=>{const [cat,item]=k.split("|");const rs=rows.filter(r=>r.cat===cat&&r.item===item);
-    blocks.push(`<table class="rper"><thead><tr><th colspan="6" class="rpg"><span>${esc(cat)}</span>${esc(item)}</th></tr><tr><th>公司</th><th>保單號碼</th><th>險種</th><th>繳費年期</th><th>給付金額</th><th>保障期間</th></tr></thead><tbody>${rs.map(r=>`<tr><td>${coBadge(r.co||"國泰人壽",14)} ${esc(r.co||"")}</td><td>${esc(r.no)}</td><td class="rl">${esc(r.prod)}</td><td>${esc(r.py)}</td><td class="rnum">${r.amt.map(a=>`<div>${esc(rd(a))}</div>`).join("")}</td><td>${r.per.map(p=>`<div>${esc(p)}</div>`).join("")}</td></tr>`).join("")}</tbody></table>`)});
+    blocks.push(`<table class="rper"><thead><tr><th colspan="6" class="rpg"><span>${esc(cat)}</span>${esc(item)}</th></tr><tr><th>公司</th><th>保單號碼</th><th>險種</th><th>繳費年期</th><th>給付金額</th><th>保障期間</th></tr></thead><tbody>${rs.map(r=>`<tr><td><span class="con sm">${coBadge(r.co||"國泰人壽",14)}<span class="cnm">${esc(r.co||"")}</span></span></td><td>${esc(r.no)}</td><td class="rl">${esc(r.prod)}</td><td>${esc(r.py)}</td><td class="rnum">${r.amt.map(a=>`<div>${esc(rd(a))}</div>`).join("")}</td><td>${r.per.map(p=>`<div>${esc(p)}</div>`).join("")}</td></tr>`).join("")}</tbody></table>`)});
   return blocks}
 function medPeriodSec(members,sections){const G=["意外醫療","疾病醫療","手術醫療","實支實付","重疾給付","癌症醫療","長照給付"];
   members.forEach(c=>{const mrb=medRowsHtml(c)||[];const cc=new Set(Object.keys(c.cathayCov||{}));const skip=mrb.length?(p=>cc.has(String(p.policyNo||"").trim().toUpperCase())):(()=>false);const blocks=mrb.slice();
     G.forEach(gn=>{const g=COVD.find(x=>x[0]===gn);if(!g)return;g[1].forEach(([k,lab])=>{const rows=[];
       (c.policies||[]).filter(inForce).filter(p=>!skip(p)).forEach(p=>{const v=String(policyCovd(p)[k]||"").trim();if(!v)return;const grp=(c.policies||[]).filter(x=>(x.policyNo||"")===(p.policyNo||""));
-        const py=num(p.payYears)>1?num(p.payYears)+"年":(/豁免/.test(p.product||"")?"--":"01年");rows.push(`<tr><td>${coBadge(polCo(p),14)} ${esc(polCo(p).replace(/人壽|產險/,""))}</td><td>${esc(p.policyNo||"")}</td><td class="rl">${esc(stripCode(p.product||""))}</td><td>${py}</td><td class="rnum">${esc(v)}${isUSD(p)?" (美元)":""}</td><td>${esc(covPeriodText(c,p))}${num(p.coverTo)?"":"<small>*</small>"}${p.status==="繳清"?"<small>（繳清）</small>":""}</td></tr>`)});
+        const py=num(p.payYears)>1?num(p.payYears)+"年":(/豁免/.test(p.product||"")?"--":"01年");rows.push(`<tr><td><span class="con sm">${coBadge(polCo(p),14)}<span class="cnm">${esc(polCo(p).replace(/人壽|產險/,""))}</span></span></td><td>${esc(p.policyNo||"")}</td><td class="rl">${esc(stripCode(p.product||""))}</td><td>${py}</td><td class="rnum">${esc(v)}${isUSD(p)?" (美元)":""}</td><td>${esc(covPeriodText(c,p))}${num(p.coverTo)?"":"<small>*</small>"}${p.status==="繳清"?"<small>（繳清）</small>":""}</td></tr>`)});
       if(rows.length)blocks.push(`<table class="rper"><thead><tr><th colspan="6" class="rpg"><span>${gn}</span>${esc(lab)}</th></tr><tr><th>公司</th><th>保單號碼</th><th>險種</th><th>繳費年期</th><th>給付金額</th><th>保障期間</th></tr></thead><tbody>${rows.join("")}</tbody></table>`)})});
     if(!blocks.length)blocks.push('<div class="empty">尚無醫療保障資料</div>');
     if(mrb.length)blocks.push(`<div class="rnote">＊國泰保單依國泰健檢書基本醫療保障期間表；其他公司保單依條款推估。</div>`);blocks.push(`<div class="rnote">＊保障期間標「*」者為系統依商品名稱推估（名稱有「至XX歲」依名稱；終身→110 歲、一年一續附約→75 歲、定期型→投保年齡＋年期），可在保單「保障至（歲）」修正。給付金額依商品庫或保單明細，實際以條款為準。</div>`);
