@@ -14,6 +14,34 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/members/$(uid)).data.active == true;
     }
 
+    // LINE 對話整理（獨立網頁 /line/）：管理員另外核准的帳號
+    function isLineMember(uid) {
+      return exists(/databases/$(database)/documents/lineMembers/$(uid))
+        && get(/databases/$(database)/documents/lineMembers/$(uid)).data.active == true;
+    }
+    // LINE 整理的摘要：只能讀寫自己的；管理員、CRM 已開通、LINE 已開通都能用
+    match /lineUsers/{uid}/{document=**} {
+      allow read, write: if signedIn(uid) && (isAdmin() || isMember(uid) || isLineMember(uid));
+    }
+    // LINE 整理的使用申請：本人送出、管理員覆核
+    match /lineApps/{uid} {
+      allow read: if isAdmin() || signedIn(uid);
+      allow create, update: if isAdmin() || (signedIn(uid)
+        && (!exists(/databases/$(database)/documents/lineApps/$(uid)) || resource.data.status == 'rejected')
+        && request.resource.data.keys().hasOnly(['email','name','phone','note','status','createdAt'])
+        && request.resource.data.status == 'pending'
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.name is string && request.resource.data.name.size() <= 40
+        && request.resource.data.phone is string && request.resource.data.phone.size() <= 20
+        && request.resource.data.note is string && request.resource.data.note.size() <= 80);
+      allow delete: if isAdmin();
+    }
+    // LINE 整理的開通名單：只有管理員能改
+    match /lineMembers/{uid} {
+      allow read: if isAdmin() || signedIn(uid);
+      allow write: if isAdmin();
+    }
+
     // 每個帳號只能讀寫自己的資料；內測期間必須先開通
     match /users/{uid}/{document=**} {
       allow read, write: if signedIn(uid) && (isAdmin() || isMember(uid));

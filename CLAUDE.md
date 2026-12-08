@@ -21,3 +21,10 @@
   - `www/sw.js` 的 `CACHE` 版號和 `ASSETS` 清單
 - 商品庫每次更新，都要在 `www/mkt/prodlog.json` 最前面加一筆紀錄（總覽頁「商品庫更新」跑馬燈會顯示）。
 - 保費計算的費率表在商品庫 `rateTable` 欄位，計算邏輯在 06-report.js 的 `rtPremY`／`premInYear`。
+
+## LINE 對話整理（獨立網頁）
+
+- 位置：`www/line/`（index.html、line.js、line.css），網址 `/stark-crm/line/`，不屬於 CRM 主程式、不用跟著提升 CRM 版號。
+- 共用 `../vendor/`、`../firebase-config.js`、Firebase 帳號；Gemini 走 Firebase AI Logic（`StarkAI.extract`）。
+- 使用資格：管理員、CRM 已開通（members）、或在本頁核准的帳號（lineMembers）。申請在 lineApps。
+- 資料：`lineUsers/{uid}/chats/{c_雜湊}`，只存摘要／待辦／追蹤日，不存原始對話。規則在 firestore.rules。
