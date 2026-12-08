@@ -14,6 +14,35 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/members/$(uid)).data.active == true;
     }
 
+    // ===== LINE 對話整理（stark-line）=====
+    // 本站跟 CRM 互不隸屬：只認管理員和本站核准名單（lineMembers），CRM 會員沒有自動權限。
+    // 因為暫時共用同一個 Firebase 專案，這一段要放進專案的 Firestore 規則裡（match /databases/{database}/documents { ... } 之內）。
+    function isLineMember(uid) {
+      return exists(/databases/$(database)/documents/lineMembers/$(uid))
+        && get(/databases/$(database)/documents/lineMembers/$(uid)).data.active == true;
+    }
+    match /lineUsers/{uid}/{document=**} {
+      allow read, write: if request.auth != null && request.auth.uid == uid
+        && (request.auth.token.email == 'sunghan69@gmail.com' || isLineMember(uid));
+    }
+    match /lineApps/{uid} {
+      allow read: if request.auth != null && (request.auth.token.email == 'sunghan69@gmail.com' || request.auth.uid == uid);
+      allow create, update: if request.auth != null && (request.auth.token.email == 'sunghan69@gmail.com' || (request.auth.uid == uid
+        && (!exists(/databases/$(database)/documents/lineApps/$(uid)) || resource.data.status == 'rejected')
+        && request.resource.data.keys().hasOnly(['email','name','phone','note','status','createdAt'])
+        && request.resource.data.status == 'pending'
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.name is string && request.resource.data.name.size() <= 40
+        && request.resource.data.phone is string && request.resource.data.phone.size() <= 20
+        && request.resource.data.note is string && request.resource.data.note.size() <= 80));
+      allow delete: if request.auth != null && request.auth.token.email == 'sunghan69@gmail.com';
+    }
+    match /lineMembers/{uid} {
+      allow read: if request.auth != null && (request.auth.token.email == 'sunghan69@gmail.com' || request.auth.uid == uid);
+      allow write: if request.auth != null && request.auth.token.email == 'sunghan69@gmail.com';
+    }
+    // ===== LINE 對話整理 結束 =====
+
     // 每個帳號只能讀寫自己的資料；內測期間必須先開通
     match /users/{uid}/{document=**} {
       allow read, write: if signedIn(uid) && (isAdmin() || isMember(uid));
