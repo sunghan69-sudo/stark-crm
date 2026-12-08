@@ -1,17 +1,17 @@
-# Graph Report - stark-crm  (2026-12-04)
+# Graph Report - stark-crm  (2026-12-08)
 
 ## Corpus Check
-- 28 files · ~16,697 words
+- 28 files · ~16,741 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 5 file(s) not represented in the graph (top: (none) 2, .rules 1, .gs 1)
 
 ## Summary
-- 608 nodes · 1076 edges · 25 communities (20 shown, 5 thin omitted)
-- Extraction: 94% EXTRACTED · 6% INFERRED · 0% AMBIGUOUS · INFERRED: 63 edges (avg confidence: 0.85)
+- 609 nodes · 1079 edges · 25 communities (20 shown, 5 thin omitted)
+- Extraction: 94% EXTRACTED · 6% INFERRED · 0% AMBIGUOUS · INFERRED: 64 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `03a35f30`
+- Built from commit: `935d650c`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -98,8 +98,8 @@ Cohesion: 0.06
 Nodes (29): CAT, catOf(), cnyes(), IDX, news(), out, TW, UA (+21 more)
 
 ### Community 9 - "06-report.js"
-Cohesion: 0.10
-Nodes (43): 史塔克客戶管理系統（STARK CRM）程式結構, ageAtD(), ageY(), annivIn(), applyCathayCov(), applyDeathYears(), buildReport(), cathayPeriod() (+35 more)
+Cohesion: 0.09
+Nodes (44): 史塔克客戶管理系統（STARK CRM）程式結構, ageAtD(), ageY(), annivIn(), applyCathayCov(), applyDeathYears(), buildReport(), cathayPeriod() (+36 more)
 
 ### Community 11 - "02-store.js"
 Cohesion: 0.08
@@ -156,16 +156,16 @@ Nodes (3): famHead(), famMembers(), liveC()
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `active()` connect `04-client.js` to `03-views.js`, `06-report.js`, `01-core.js`, `08-modules.js`, `pd`, `num`, `sheetHtml`?**
-  _High betweenness centrality (0.323) - this node is a cross-community bridge._
+  _High betweenness centrality (0.306) - this node is a cross-community bridge._
 - **Are the 22 inferred relationships involving `active()` (e.g. with `annualSum()` and `cov()`) actually correct?**
   _`active()` has 22 INFERRED edges - model-reasoned connections that need verification._
 - **Should `with` be split into smaller, more focused modules?**
   _Cohesion score 0.047872340425531915 - nodes in this community are weakly interconnected._
 - **Why does `render()` connect `03-views.js` to `08-modules.js`, `05-products.js`?**
-  _High betweenness centrality (0.173) - this node is a cross-community bridge._
+  _High betweenness centrality (0.167) - this node is a cross-community bridge._
 - **Are the 12 inferred relationships involving `render()` (e.g. with `vAdmin()` and `vCard()`) actually correct?**
   _`render()` has 12 INFERRED edges - model-reasoned connections that need verification._
 - **Should `03-views.js` be split into smaller, more focused modules?**
   _Cohesion score 0.06821787414066631 - nodes in this community are weakly interconnected._
-- **Why does `esc()` connect `esc` to `01-core.js`, `07-import.js`, `open`, `sheetHtml`?**
-  _High betweenness centrality (0.107) - this node is a cross-community bridge._
+- **Why does `esc()` connect `esc` to `open`, `06-report.js`, `01-core.js`, `07-import.js`, `sheetHtml`?**
+  _High betweenness centrality (0.110) - this node is a cross-community bridge._
