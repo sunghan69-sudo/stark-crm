@@ -63,6 +63,9 @@ jobs:
           printf '%s' "$S2" | npx -y firebase-tools@13 functions:secrets:set ASSIST_LINE_ACCESS_TOKEN --data-file=- --project $PROJECT --force
           printf '%s' "$S3" | npx -y firebase-tools@13 functions:secrets:set ASSIST_INVITE_CODE --data-file=- --project $PROJECT --force
 
+      - name: 打開部署需要的 Google 服務
+        run: gcloud services enable cloudbilling.googleapis.com firebasehosting.googleapis.com --project $PROJECT
+
       - name: 建立管理頁網站（已存在就略過）
         working-directory: assistant
         run: npx -y firebase-tools@13 hosting:sites:create $SITE --project $PROJECT || true
