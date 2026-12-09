@@ -88,10 +88,10 @@ function invMerge(old,j){const co=String(j.company||"");(j.customers||[]).forEac
 function invPolicy(p,R){const usd=p.ccy==="美金";const nm=c=>(R.names&&R.names[c])||c;const months=R.months||[];
   const prem=p.prem||[],funds=p.funds||[],dist=p.dist||[];
   const invTot=prem.reduce((s,x)=>s+(+x.amt||0),0);const valTot=funds.reduce((s,x)=>s+(+x.val||0),0),costTot=funds.reduce((s,x)=>s+(+x.cost||0),0);
-  const codes=[...funds.map(f=>f.code)];dist.forEach(d=>{if(!codes.includes(d.code))codes.push(d.code)});
+  const codes=[...funds.map(f=>f.code)];dist.forEach(d=>{if(d.date&&!codes.includes(d.code))codes.push(d.code)});const early=dist.filter(d=>!d.date&&d.st==="已完成").reduce((s,d)=>s+(+d.amtP||0),0);
   const cellAmt=(c,m)=>dist.filter(d=>d.code===c&&String(d.date).slice(0,6)===m&&d.st==="已完成").reduce((s,d)=>s+(+d.amtP||0),0);
   const pend=dist.filter(d=>d.st==="處理中");const real=dist.filter(d=>d.st!=="不處理");
-  const mTot=months.map(m=>codes.reduce((s,c)=>s+cellAmt(c,m),0));const allTot=mTot.reduce((a,b)=>a+b,0);
+  const mTot=months.map(m=>codes.reduce((s,c)=>s+cellAmt(c,m),0));const allTot=mTot.reduce((a,b)=>a+b,0),distAll=allTot+early;
   return `<div class="card" style="margin:10px 0;box-shadow:none;border:1px solid var(--line)">
   <div class="row" style="flex-wrap:wrap;gap:8px;align-items:baseline">${coLogo(invCo(p,R))?`<img src="${esc(coLogo(invCo(p,R)))}" alt="" style="height:18px;max-width:80px;object-fit:contain" onerror="this.remove()">`:""}<b class="mono">${esc(p.no)}</b>${invCoTag(p,R)}<span>${esc(p.product)}</span><span class="tag">${esc(p.ccy)}</span><span class="sub">被保險人 ${esc(p.insured)}｜生效日 ${esc(p.eff)}</span></div>
   <div class="row" style="flex-wrap:wrap;gap:18px;margin:10px 0 4px">
@@ -99,7 +99,7 @@ function invPolicy(p,R){const usd=p.ccy==="美金";const nm=c=>(R.names&&R.names
     <div><div class="sub">持有成本</div><b style="font-size:18px">${funds.length?invN(costTot,usd):"—"}</b></div>
     <div><div class="sub">目前價值</div><b style="font-size:18px">${funds.length?invN(valTot,usd):"—"}</b></div>
     <div><div class="sub">報酬率</div><b style="font-size:18px">${funds.length&&costTot?invP(valTot/costTot-1):"—"}</b></div>
-    <div><div class="sub">累計已領配息</div><b style="font-size:18px;color:#0f7c8a">${invN(allTot,usd)}</b></div></div>
+    <div><div class="sub">累計已領配息</div><b style="font-size:18px;color:#0f7c8a">${invN(distAll,usd)}</b></div>${+p.wd?`<div><div class="sub">累計部分提領</div><b style="font-size:18px">${invN(p.wd,usd)}</b></div>`:""}</div>
   <h3 style="margin:14px 0 6px;font-size:14px">① 投入金額</h3>
   <div style="overflow-x:auto"><table class="tbl"><thead><tr><th>投入日</th><th>類別</th><th>狀態</th><th>投入標的</th><th class="r">金額（${esc(p.ccy)}）</th></tr></thead><tbody>
   ${prem.map(x=>`<tr><td>${esc(x.date||"—")}</td><td>${esc(x.typ)}</td><td>${esc(x.st)}</td><td class="sub">${esc(nm(x.code))}</td><td class="r">${invN(x.amt,usd)}</td></tr>`).join("")||`<tr><td colspan="5" class="sub">無</td></tr>`}
@@ -112,7 +112,7 @@ function invPolicy(p,R){const usd=p.ccy==="美金";const nm=c=>(R.names&&R.names
   <div style="overflow-x:auto"><table class="tbl"><thead><tr><th>投資標的</th>${months.map(m=>`<th class="r">${esc(m)}</th>`).join("")}<th class="r">合計</th></tr></thead><tbody>
   ${(codes.length?codes:["—"]).map(c=>{const v=months.map(m=>c==="—"?0:cellAmt(c,m));return `<tr><td>${c==="—"?'<span class="sub">尚無標的</span>':esc(nm(c))}</td>${v.map(x=>`<td class="r">${invN(x,usd)}</td>`).join("")}<td class="r"><b>${invN(v.reduce((a,b)=>a+b,0),usd)}</b></td></tr>`}).join("")}
   <tr><td><b>每月合計</b></td>${mTot.map(x=>`<td class="r"><b>${invN(x,usd)}</b></td>`).join("")}<td class="r"><b>${invN(allTot,usd)}</b></td></tr></tbody></table></div>
-  ${pend.map(d=>`<div class="hint">註：${esc(nm(d.code))} ${esc(d.date)} 配息 ${invN(d.amtF,true)}（標的幣別）處理中，${esc(p.ccy)}金額尚未入帳，暫列 0。</div>`).join("")}
+  ${early?`<div class="hint">註：保險公司只提供近三期配息明細，較早期累計配息 ${invN(early,usd)} 未列入上表月份，但已計入累計已領配息。</div>`:""}${pend.map(d=>`<div class="hint">註：${esc(nm(d.code))} ${esc(d.date)} 配息 ${invN(d.amtF,true)}（標的幣別）處理中，${esc(p.ccy)}金額尚未入帳，暫列 0。</div>`).join("")}
   ${real.length?`<h3 style="margin:14px 0 6px;font-size:14px">④ 配息明細（現金給付／再投入）</h3><div style="overflow-x:auto"><table class="tbl"><thead><tr><th>配息基準日</th><th>投資標的</th><th class="r">金額（標的幣別）</th><th class="r">金額（${esc(p.ccy)}）</th><th class="r">現金給付</th><th class="r">再投入</th><th>狀態</th></tr></thead><tbody>
   ${real.map(d=>`<tr><td>${esc(d.date)}</td><td>${esc(nm(d.code))}</td><td class="r">${invN(d.amtF,true)}</td><td class="r">${invN(d.amtP,usd)}</td><td class="r">${invN(d.cash,usd)}</td><td class="r">${invN(d.rein,usd)}</td><td>${esc(d.st)}</td></tr>`).join("")}</tbody></table></div>`:""}
   </div>`}
@@ -130,7 +130,7 @@ function invReportHtml(groups,date){const mm=m=>{const p=String(m).split("/");re
       <div class="tile"><span>① 總投入</span><b>${invN(g.inv,u)}</b><span>${unit}</span></div>
       <div class="tile"><span>② 目前現值</span><b>${invN(g.val,u)}</b><span>${unit}</span></div>
       <div class="tile"><span>③ 累計已領配息</span><b>${invN(g.dist,u)}</b><span>${unit}</span></div>
-      <div class="tile"><span>④ 投報率（含已領配息）</span><b class="${g.roi>0?"up":g.roi<0?"dn":""}">${ivrPf(g.roi)}</b><span>（現值＋已領配息－總投入）÷ 總投入</span></div></div>`;
+      ${g.wd>0?`<div class="tile"><span>累計部分提領</span><b>${invN(g.wd,u)}</b><span>${unit}・已從帳戶領回</span></div>`:""}<div class="tile"><span>④ 投報率（含已領配息${g.wd>0?"、提領":""}）</span><b class="${g.roi>0?"up":g.roi<0?"dn":""}">${ivrPf(g.roi)}</b><span>（現值＋已領配息${g.wd>0?"＋累計提領":""}－總投入）÷ 總投入</span></div></div>`;
     if(g.funds&&g.funds.length)h+=`<div class="ccyh">⑤ 標的現況<small>依目前現值的配置比例</small></div><div class="donut">${ivrDonut(g.funds)}</div><div class="fl">${g.funds.map((f,i)=>`<div class="f"><span class="sw" style="background:${IVR_PAL[i%IVR_PAL.length]}"></span><span>${esc(f.name)}</span><span class="pc">${(f.pct*100).toFixed(1)}%</span><span class="rt ${f.ret>0?"up":f.ret<0?"dn":""}">${ivrPf(f.ret)}</span></div>`).join("")}</div><div class="ft">右側百分比為各標的帳面報酬率（不含已領配息），紅色為正、綠色為負。</div>`;
     if(g.recent&&g.recent.length)h+=`<div class="ccyh">⑥ 近三期配息<small>已入帳的配息，含現金給付與再投入</small></div><div class="dv">${g.recent.map(r=>`<div class="pm"><span>${esc(mm(r.m))}</span><b>${invN(r.total,u)} ${unit}</b></div>${(r.items||[]).map(d=>`<div class="it"><span>${esc(d.name)}</span><span class="n">${invN(d.amt,u)}</span><small>配息基準日 ${esc(d.date)}${d.cash>0&&d.rein>0?"・現金 "+invN(d.cash,u)+"、再投入 "+invN(d.rein,u):d.rein>0?"・再投入":d.cash>0?"・現金給付":""}</small></div>`).join("")}`).join("")}</div>`;
     return h+`</div>`}).join("")}<div class="ft">依保險公司提供的 ${esc(date||"")} 資料整理；客戶收到的分享頁內容與此相同。</div></div>`}
@@ -140,14 +140,14 @@ function vInv(){if(!canInv())return vDash();const R=S.invReport;
   <div class="banner" style="background:#fff7ec;border-color:#f3d6ad;color:#8a5a14">🔒 僅管理員帳號可見。客戶資料只存在你自己的雲端帳號，不會出現在其他使用者的系統或公開的程式碼裡。</div>`;
   if(!R)return head+`<div class="card empty"><b>還沒有報表資料</b>按右上角「匯入報表資料」，選擇 Claude 產生的「投資型客戶報表資料_日期.json」。</div>`;
   const q=invQ.trim();const list=(R.customers||[]).filter(cu=>!q||(cu.name||"").includes(q)||(cu.id||"").includes(q.toUpperCase())||(cu.policies||[]).some(p=>(p.no||"").includes(q.toUpperCase())));
-  const sumRow=cu=>{const ps=cu.policies||[];const calc=p=>({inv:(p.prem||[]).reduce((s,x)=>s+(+x.amt||0),0),val:(p.funds||[]).reduce((s,x)=>s+(+x.val||0),0),dist:(p.dist||[]).filter(d=>d.st==="已完成").reduce((s,d)=>s+(+d.amtP||0),0)});
+  const sumRow=cu=>{const ps=cu.policies||[];const calc=p=>({inv:(p.prem||[]).reduce((s,x)=>s+(+x.amt||0),0),val:(p.funds||[]).reduce((s,x)=>s+(+x.val||0),0),dist:(p.dist||[]).filter(d=>d.st==="已完成").reduce((s,d)=>s+(+d.amtP||0),0)+(+p.wd||0)});
     const by={};ps.forEach(p=>{const k=p.ccy,c=calc(p);by[k]=by[k]||{inv:0,val:0,dist:0};by[k].inv+=c.inv;by[k].val+=c.val;by[k].dist+=c.dist});
     const rows=Object.entries(by);if(!rows.length)return `<div class="sub">尚無投入資料</div>`;
     const tr=(lab,k,v,b)=>{const u=k==="美金";const pl=v.val+v.dist-v.inv;const cls=pl>0?"mup":pl<0?"mdn":"";const w=b?"font-weight:700":"";return `<tr style="${w}"><td>${lab}</td><td class="r">${invN(v.inv,u)}</td><td class="r">${invN(v.val,u)}</td><td class="r dist">${invN(v.dist,u)}</td><td class="r ${cls}">${pl>0?"+":""}${invN(pl,u)}</td></tr>`};
     const multi=ps.length>1;
     const body=multi?ps.map(p=>tr(`<div style="font-size:13px;line-height:1.3">${invCoTag(p,R)} ${esc(p.product||"")}</div><div class="sub mono" style="font-size:12px">${esc(p.no||"")} <span class="tag">${esc(p.ccy)}</span></div>`,p.ccy,calc(p),false)).join("")+rows.map(([k,v])=>tr(`合計 <span class="tag">${esc(k)}</span>`,k,v,true)).join("")
       :rows.map(([k,v])=>tr(`<span class="tag">${esc(k)}</span>`,k,v,false)).join("");
-    return `<table class="invsum"><thead><tr><th>${multi?"保單":"幣別"}</th><th class="r">投入</th><th class="r">目前價值</th><th class="r">已領配息</th><th class="r">損益(含息)</th></tr></thead><tbody>${body}</tbody></table>`};
+    return `<table class="invsum"><thead><tr><th>${multi?"保單":"幣別"}</th><th class="r">投入</th><th class="r">目前價值</th><th class="r">已領配息/提領</th><th class="r">損益(含息)</th></tr></thead><tbody>${body}</tbody></table>`};
   const invCustCard=(cu)=>{const mt=invMatch(cu);return `<details class="card" style="padding:0"><summary style="cursor:pointer;padding:14px 16px;list-style:none"><div class="row" style="justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px"><div style="display:flex;align-items:center;flex-wrap:wrap;gap:6px"><b style="font-size:18px">${esc(cu.name)}</b> <span class="sub mono" style="font-size:13px">${esc(cu.id)}</span> <span class="tag">${(cu.policies||[]).length} 張保單</span>${[...new Set((cu.policies||[]).map(p=>invCo(p,R)).filter(Boolean))].map(c=>`<span class="tag" style="background:#eef3fb;color:#16324F">${esc(c)}</span>`).join("")}${mt.length?mt.map(c=>`<span class="tag g" style="display:inline-flex;align-items:center;gap:5px">CRM：${esc(c.name)}<span data-act="invExcl" data-cu="${esc(cu.id)}" data-cid="${esc(c.id)}" title="移除這個對應" style="cursor:pointer;font-weight:bold;opacity:.55;padding:0 2px">✕</span></span>`).join(""):`<span class="tag">CRM 未對應</span>`}</div><span class="sub" style="font-size:12px;white-space:nowrap">明細 ▾</span></div><div style="margin-top:10px;overflow-x:auto">${sumRow(cu)}</div></summary>
   <div style="padding:0 16px 14px">${mt.length?`<div class="row" style="gap:8px;margin-bottom:6px;align-items:center">${mt.map(c=>`<button class="btn sm ghost" data-act="openClient" data-id="${c.id}" data-tab="pol">開啟 ${esc(c.name)} 客戶資料 ›</button>`).join("")}${(S.invExclude||[]).some(k=>k.startsWith(String(cu.id)+"|"))?`<button class="btn sm ghost" data-act="invIncl" data-cu="${esc(cu.id)}" style="color:#0f7c8a">↩ 還原已移除的對應</button>`:""}</div>`:`${(S.invExclude||[]).some(k=>k.startsWith(String(cu.id)+"|"))?`<div class="row" style="margin-bottom:6px"><button class="btn sm ghost" data-act="invIncl" data-cu="${esc(cu.id)}" style="color:#0f7c8a">↩ 還原已移除的對應</button></div>`:""}`}
   <div class="row" style="margin:4px 0 8px"><button class="btn sm" data-act="invShare" data-cu="${esc(cu.id)}">📤 分享投資帳戶報告給客戶</button></div>${invReportHtml(invSnapCustomer(cu,R),R.date)}<details class="ivfull"><summary>完整保單明細（內部參考，不會分享給客戶）▾</summary>${(cu.policies||[]).map(p=>invPolicy(p,R)).join("")}</details></div></details>`};
@@ -155,7 +155,7 @@ function vInv(){if(!canInv())return vDash();const R=S.invReport;
   ${(()=>{const coOf=cu=>invCo((cu.policies||[])[0]||{},R);const order=[...new Set([...Object.keys(R.cos||{}),...list.map(coOf)])];
     return order.map(co=>{const L=list.filter(cu=>coOf(cu)===co);return L.length?invCoHead(co,R,L.length)+L.map(cu=>invCustCard(cu,R)).join(""):""}).join("")})()||`<div class="card empty"><b>找不到符合的客戶</b></div>`}
 
-  <div class="hint">投入金額＝新契約投入＋續期保費實際進入投資帳戶的淨額（已扣保費費用）。原本單位數＝安聯「申購單位數餘額」（凱基：目前持有單位數扣除配息累積單位）；目前單位數含配息再投入。每月配息依配息基準日月份歸屬，含現金給付與再投入。CRM 對應用身分證前 4 碼＋後 2 碼比對。</div>`}
+  <div class="hint">投入金額＝新契約投入＋續期保費實際進入投資帳戶的淨額（已扣保費費用）。原本單位數＝安聯「申購單位數餘額」（凱基：目前持有單位數扣除配息累積單位）；目前單位數含配息再投入。每月配息依配息基準日月份歸屬，含現金給付與再投入。CRM 對應用身分證前 4 碼＋後 2 碼比對。國泰人壽：投入＝總繳保險費（未扣保費費用），投報率＝（帳戶價值＋累計配息＋累計提領）÷ 總繳保費－1，與國泰「參考總保費報酬率」相同；國泰報表沒有身分證，用要保人姓名對應。</div>`}
 async function invImport(file){try{const j=JSON.parse(await file.text());if(!j||j.kind!=="stark-invreport"||!Array.isArray(j.customers))throw new Error("不是投資型客戶報表資料檔");
   const keepCos=S.invReport?Object.keys(S.invReport.cos||{[S.invReport.company||""]:1}).filter(k=>k&&k!==j.company):[];
   const M=invMerge(S.invReport?clone(S.invReport):null,j);M.type="invreport";M.kind="stark-invreport";M.importedAt=new Date().toISOString();S.invReport=M;await writeDoc("invReport",clone(M));
@@ -367,12 +367,12 @@ async function openShareDialog(c){if(S.mode!=="cloud"){toast("分享功能需要
    內容只有：總投入、目前現值、累計已領配息、投報率（含息）、標的配置圖表，以及近三期配息明細。 */
 function invPolTag(p){const no=String(p.no||"");return no?"保單 ****"+no.slice(-4):"保單"}
 function invSnapGroups(pols,R){const nm=c=>(R.names&&R.names[c])||c;const by={};
-  (pols||[]).forEach(p=>{const k=p.ccy||"新臺幣";const b=by[k]=by[k]||{ccy:k,usd:k==="美金",inv:0,val:0,cost:0,dist:0,funds:{},dl:[]};
+  (pols||[]).forEach(p=>{const k=p.ccy||"新臺幣";const b=by[k]=by[k]||{ccy:k,usd:k==="美金",inv:0,val:0,cost:0,dist:0,wd:0,funds:{},dl:[]};b.wd+=(+p.wd||0);
     (p.dist||[]).filter(d=>d.st==="已完成").forEach(d=>b.dl.push({date:String(d.date||""),name:nm(d.code),amt:+d.amtP||0,cash:+d.cash||0,rein:+d.rein||0}));
     b.inv+=(p.prem||[]).reduce((s,x)=>s+(+x.amt||0),0);
     b.dist+=(p.dist||[]).filter(d=>d.st==="已完成").reduce((s,d)=>s+(+d.amtP||0),0);
     (p.funds||[]).forEach(f=>{b.val+=(+f.val||0);b.cost+=(+f.cost||0);const g=b.funds[f.code]=b.funds[f.code]||{name:nm(f.code),val:0,cost:0};g.val+=(+f.val||0);g.cost+=(+f.cost||0)})});
-  return Object.values(by).map(b=>({ccy:b.ccy,usd:b.usd,inv:b.inv,val:b.val,dist:b.dist,roi:b.inv>0?(b.val+b.dist-b.inv)/b.inv:null,
+  return Object.values(by).map(b=>({ccy:b.ccy,usd:b.usd,inv:b.inv,val:b.val,dist:b.dist,wd:b.wd,roi:b.inv>0?(b.val+b.dist+b.wd-b.inv)/b.inv:null,
     recent:(()=>{const ms=[...new Set(b.dl.map(d=>d.date.slice(0,6)).filter(Boolean))].sort().slice(-3).reverse();return ms.map(m=>{const it=b.dl.filter(d=>d.date.slice(0,6)===m).sort((x,y)=>x.date.localeCompare(y.date));return {m,total:it.reduce((a,d)=>a+d.amt,0),items:it}})})(),
     funds:Object.values(b.funds).filter(f=>f.val>0).sort((a,c)=>c.val-a.val).map(f=>({name:f.name,val:f.val,pct:b.val?f.val/b.val:0,ret:f.cost>0?f.val/f.cost-1:null}))})).filter(x=>x.inv||x.val)}
 /* 一張保單：依幣別合併（舊版）；兩張以上：先列各幣別「全部保單合計」（只有四格數字），再逐張保單分別列出完整內容 */
