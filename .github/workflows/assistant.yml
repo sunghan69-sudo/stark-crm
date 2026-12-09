@@ -1,0 +1,80 @@
+# Stark業務助理：部署到 Firebase（只在 assistant 分支執行，不會動到 CRM 的 APK 和網頁版）
+name: Stark業務助理 部署
+
+on:
+  push:
+    branches: [assistant]
+    paths: ['assistant/**', '.github/workflows/assistant.yml']
+# 提交訊息加上 [secrets] 會把 GitHub Secrets 裡的 LINE 金鑰和開通碼更新到 Firebase；
+# 加上 [richmenu] 會重新建立 LINE 圖文選單。
+
+concurrency: assistant-deploy
+
+env:
+  PROJECT: stark-crm-112f6
+  SITE: stark-assistant-112f6
+
+jobs:
+  deploy:
+    # 金鑰都設好後，在 GitHub 的 Variables 加 ASSIST_READY=true 才會真的部署
+    if: github.ref == 'refs/heads/assistant' && vars.ASSIST_READY == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: 安裝套件並測試
+        working-directory: assistant/functions
+        run: |
+          npm ci
+          node test.js
+
+      - name: 登入 Google Cloud
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+
+      - name: 複製 CRM 的 Firebase 登入元件（綁定 CRM 帳號用）
+        run: cp www/vendor/firebase-app-compat.js www/vendor/firebase-auth-compat.js www/firebase-config.js assistant/liff/
+
+      - name: 寫入非機密設定
+        working-directory: assistant
+        env:
+          LOGIN_ID: ${{ secrets.ASSIST_LOGIN_CHANNEL_ID }}
+          LIFF_ID: ${{ secrets.ASSIST_LIFF_ID }}
+        run: |
+          printf 'ASSIST_LOGIN_CHANNEL_ID=%s\nASSIST_LIFF_ID=%s\n' "$LOGIN_ID" "$LIFF_ID" > functions/.env.$PROJECT
+          sed -i "s/__LIFF_ID__/${LIFF_ID}/" liff/index.html
+
+      - name: 更新機密金鑰
+        if: contains(github.event.head_commit.message, '[secrets]')
+        working-directory: assistant
+        env:
+          S1: ${{ secrets.ASSIST_LINE_CHANNEL_SECRET }}
+          S2: ${{ secrets.ASSIST_LINE_ACCESS_TOKEN }}
+          S3: ${{ secrets.ASSIST_INVITE_CODE }}
+        run: |
+          printf '%s' "$S1" | npx -y firebase-tools@13 functions:secrets:set ASSIST_LINE_CHANNEL_SECRET --data-file=- --project $PROJECT --force
+          printf '%s' "$S2" | npx -y firebase-tools@13 functions:secrets:set ASSIST_LINE_ACCESS_TOKEN --data-file=- --project $PROJECT --force
+          printf '%s' "$S3" | npx -y firebase-tools@13 functions:secrets:set ASSIST_INVITE_CODE --data-file=- --project $PROJECT --force
+
+      - name: 建立管理頁網站（已存在就略過）
+        working-directory: assistant
+        run: npx -y firebase-tools@13 hosting:sites:create $SITE --project $PROJECT || true
+
+      - name: 部署
+        working-directory: assistant
+        run: npx -y firebase-tools@13 deploy --only functions:assistant,hosting:$SITE --project $PROJECT --non-interactive --force
+
+      - name: 建立圖文選單
+        if: contains(github.event.head_commit.message, '[richmenu]')
+        working-directory: assistant/richmenu
+        env:
+          ASSIST_LINE_ACCESS_TOKEN: ${{ secrets.ASSIST_LINE_ACCESS_TOKEN }}
+          ASSIST_LIFF_ID: ${{ secrets.ASSIST_LIFF_ID }}
+        run: node setup.js

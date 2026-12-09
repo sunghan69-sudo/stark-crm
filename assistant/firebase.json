@@ -1,0 +1,21 @@
+{
+  "functions": [
+    { "source": "functions", "codebase": "assistant", "ignore": ["node_modules", "test.js", "test-bot.js"] }
+  ],
+  "hosting": {
+    "site": "stark-assistant-112f6",
+    "public": "liff",
+    "ignore": ["**/.*"],
+    "headers": [
+      { "source": "**", "headers": [
+        { "key": "X-Content-Type-Options", "value": "nosniff" },
+        { "key": "Referrer-Policy", "value": "no-referrer" },
+        { "key": "Cache-Control", "value": "no-cache" }
+      ] }
+    ],
+    "rewrites": [
+      { "source": "/api", "function": { "functionId": "assistantApi", "region": "asia-east1" } },
+      { "source": "/webhook", "function": { "functionId": "assistantWebhook", "region": "asia-east1" } }
+    ]
+  }
+}

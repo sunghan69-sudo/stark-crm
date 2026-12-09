@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Stark業務助理</title>
+<meta name="liff-id" content="__LIFF_ID__">
+<style>
+:root{--ink:#1F2F4A;--teal:#2A8C80;--gold:#C9A45C;--bg:#F6F1E7;--card:#fff;--grey:#8A8F98;--line:#E4DED2;--red:#C4463C}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;background:var(--bg);color:var(--ink);font-size:16px}
+header{background:var(--ink);color:#fff;padding:14px 16px 0;position:sticky;top:0;z-index:5}
+header h1{margin:0 0 10px;font-size:19px}
+nav{display:flex;gap:4px}
+nav button{flex:1;background:none;border:0;color:#C9D1DC;padding:10px 0 12px;font-size:15px;border-bottom:3px solid transparent}
+nav button.on{color:#fff;border-bottom-color:var(--gold);font-weight:700}
+main{padding:14px;max-width:640px;margin:0 auto}
+.card{background:var(--card);border-radius:14px;padding:14px;margin-bottom:12px;box-shadow:0 1px 3px rgba(31,47,74,.08)}
+.row{display:flex;align-items:center;gap:10px}
+.grow{flex:1;min-width:0}
+.t{font-weight:700}
+.s{color:var(--grey);font-size:14px;margin-top:2px}
+.tag{font-size:12px;padding:2px 8px;border-radius:99px;background:#EAF5F2;color:var(--teal);white-space:nowrap}
+.tag.warn{background:#FBEAE8;color:var(--red)}
+button.b{border:0;border-radius:10px;padding:10px 14px;font-size:15px;background:#E8F0F7;color:#1E5D9C;font-weight:600}
+button.p{background:var(--ink);color:#fff}
+button.g{background:var(--teal);color:#fff}
+button.sm{padding:6px 10px;font-size:13px}
+input,select,textarea{width:100%;padding:11px;border:1px solid var(--line);border-radius:10px;font-size:16px;font-family:inherit;background:#fff;color:var(--ink)}
+label{display:block;font-size:14px;color:var(--grey);margin:10px 0 4px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.toolbar{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+.chips button{border:0;border-radius:10px;padding:9px 14px;background:#E8F0F7;color:#1E5D9C;font-size:15px}
+.chips button.on{background:var(--ink);color:#fff}
+.empty{text-align:center;color:var(--grey);padding:30px 0}
+#msg{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:10px;display:none;z-index:9}
+.opt{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:8px}
+.opt.on{border-color:#1E6FBF;background:#EEF5FC}
+.hint{font-size:13px;color:var(--grey);line-height:1.6}
+</style>
+</head>
+<body>
+<header>
+  <h1>Stark業務助理</h1>
+  <nav id="tabs">
+    <button data-tab="cars">車險</button>
+    <button data-tab="bdays">生日</button>
+    <button data-tab="todos">待辦</button>
+    <button data-tab="settings">設定</button>
+  </nav>
+</header>
+<main id="app"><div class="empty">載入中……</div></main>
+<div id="msg"></div>
+<script src="https://static.line-scdn.net/liff/edge/2/sdk.js" charset="utf-8"></script>
+<!-- 部署時從 CRM 複製過來，用來綁定 STARK CRM 帳號 -->
+<script src="firebase-app-compat.js"></script>
+<script src="firebase-auth-compat.js"></script>
+<script src="firebase-config.js"></script>
+<script>
+'use strict';
+const LIFF_ID = window.STARK_LIFF_ID || document.querySelector('meta[name=liff-id]')?.content || '';
+const $ = (s, el = document) => el.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const app = $('#app');
+let state = { tab: 'cars', cars: [], bdays: [], todos: [], fx: [], settings: {} };
+
+function toast(t) { const m = $('#msg'); m.textContent = t; m.style.display = 'block'; clearTimeout(toast.h); toast.h = setTimeout(() => (m.style.display = 'none'), 2200); }
+
+async function api(op, kind, extra = {}) {
+  const res = await fetch('/api', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + liff.getIDToken() },
+    body: JSON.stringify({ op, kind, ...extra }),
+  });
+  const j = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(j.error || '連線失敗');
+  return j;
+}
+
+// ---------- 日期 ----------
+function todayStr() { const t = new Date(Date.now() + 8 * 3600e3); return t.toISOString().slice(0, 10); }
+function daysLeft(due) { return Math.round((Date.parse(due) - Date.parse(todayStr())) / 864e5); }
+function bdayLeft(b) {
+  const t = todayStr(); const y = +t.slice(0, 4); const md = `${String(b.month).padStart(2, '0')}-${String(b.day).padStart(2, '0')}`;
+  let d = `${y}-${md}`; if (d < t) d = `${y + 1}-${md}`;
+  return daysLeft(d);
+}
+
+// ---------- 提醒模板 ----------
+const DEFAULT_TPL = {
+  friendly: '{姓名}你好，提醒你，車牌 {車牌} 的{險種}到期日是 {到期日}。需要我幫忙確認續保的話，跟我說一聲就好',
+  brief: '{姓名}您好：{車牌} {險種}將於 {到期日} 到期，需要續保請告訴我。',
+  formal: '{姓名}您好，您車牌 {車牌} 之{險種}將於 {到期日} 到期。如需辦理續保，歡迎與我聯繫，我會盡快為您處理，謝謝。',
+};
+const BDAY_TPL = '{姓名}生日快樂！祝你新的一歲身體健康、平安順心，有空一起喝杯咖啡🎂';
+function fill(tpl, c) { return tpl.replace(/\{姓名\}/g, c.name).replace(/\{車牌\}/g, c.plate || '').replace(/\{險種\}/g, c.type || '').replace(/\{到期日\}/g, c.due || ''); }
+
+async function shareText(text) {
+  if (!liff.isApiAvailable('shareTargetPicker')) { await navigator.clipboard?.writeText(text); toast('已複製，請貼到 LINE 傳給客戶'); return; }
+  const r = await liff.shareTargetPicker([{ type: 'text', text }]);
+  if (r) toast('已傳送');
+}
+
+// ---------- 畫面 ----------
+function render() {
+  document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === state.tab));
+  ({ cars: renderCars, bdays: renderBdays, todos: renderTodos, settings: renderSettings, send: renderSend, bday: renderBdayWish })[state.tab]();
+}
+
+function renderCars() {
+  const list = state.cars.filter((c) => !c.done).map((c) => ({ ...c, left: daysLeft(c.due) })).sort((a, b) => a.due.localeCompare(b.due));
+  const done = state.cars.filter((c) => c.done);
+  app.innerHTML = `
+    <div class="toolbar"><button class="b p" data-act="carForm">＋ 新增車險</button><button class="b g" data-act="go" data-to="send">傳送到期提醒</button><button class="b" data-act="importForm">匯入</button></div>
+    ${list.length ? list.map((c) => `
+      <div class="card"><div class="row"><div class="grow">
+        <div class="t">${esc(c.name)}・${esc(c.plate)}</div>
+        <div class="s">${esc(c.type)}・${esc(c.due.replace(/-/g, '/'))}</div></div>
+        <span class="tag ${c.left <= 7 ? 'warn' : ''}">${c.left < 0 ? '已過期' : '剩 ' + c.left + ' 天'}</span></div>
+        <div class="toolbar" style="margin:10px 0 0">
+          <button class="b sm" data-act="carDone" data-id="${c.id}">已完成</button>
+          <button class="b sm" data-act="carForm" data-id="${c.id}">編輯</button>
+          <button class="b sm" data-act="del" data-kind="cars" data-id="${c.id}">刪除</button></div></div>`).join('') : '<div class="empty">還沒有車險資料<br>也可以在聊天室打：車險 強制險 小黃 ABC-1234 1/24</div>'}
+    ${done.length ? `<details class="card"><summary>已完成 ${done.length} 筆</summary>${done.map((c) => `<div class="row" style="margin-top:10px"><div class="grow s">${esc(c.name)}・${esc(c.plate)}・${esc(c.due)}</div><button class="b sm" data-act="del" data-kind="cars" data-id="${c.id}">刪除</button></div>`).join('')}</details>` : ''}`;
+}
+
+function carForm(id) {
+  const c = state.cars.find((x) => x.id === id) || { name: '', plate: '', type: '強制險', due: '' };
+  app.innerHTML = `<div class="card"><div class="t">${id ? '編輯車險' : '新增車險'}</div>
+    <label>姓名</label><input id="f_name" value="${esc(c.name)}" maxlength="20">
+    <label>車牌</label><input id="f_plate" value="${esc(c.plate)}" maxlength="30">
+    <label>險種</label><select id="f_type">${['強制險', '任意險', '強制險＋任意險'].map((t) => `<option ${t === c.type ? 'selected' : ''}>${t}</option>`).join('')}</select>
+    <label>到期日</label><input id="f_due" type="date" value="${esc(c.due)}">
+    <div class="toolbar" style="margin-top:14px"><button class="b p" data-act="carSave" data-id="${id || ''}">儲存</button><button class="b" data-act="go" data-to="cars">取消</button></div></div>`;
+}
+
+function renderSend() {
+  const list = state.cars.filter((c) => !c.done).sort((a, b) => a.due.localeCompare(b.due));
+  const tpl = { ...DEFAULT_TPL, ...(state.settings.templates || {}) };
+  state.sendSel = state.sendSel && list.some((c) => c.id === state.sendSel) ? state.sendSel : list[0]?.id;
+  state.tone = state.tone || 'friendly';
+  const c = list.find((x) => x.id === state.sendSel);
+  app.innerHTML = `<div class="card"><button class="b sm" data-act="go" data-to="cars">← 返回名冊</button>
+    <h2 style="margin:14px 0 6px">傳送到期提醒</h2>
+    ${list.length ? `<label>要提醒誰？</label>
+    ${list.map((x) => `<div class="opt ${x.id === state.sendSel ? 'on' : ''}" data-act="sel" data-id="${x.id}"><input type="radio" ${x.id === state.sendSel ? 'checked' : ''} style="width:auto"><div>${esc(x.name)}・${esc(x.plate)}・${esc(x.type)}・${esc(x.due)}</div></div>`).join('')}
+    <div class="chips">${[['friendly', '親切版'], ['brief', '簡潔版'], ['formal', '正式版'], ['blank', '空白']].map(([k, n]) => `<button class="${state.tone === k ? 'on' : ''}" data-act="tone" data-k="${k}">${n}</button>`).join('')}</div>
+    <label>提醒內容</label><textarea id="f_text" rows="5">${esc(state.tone === 'blank' ? '' : fill(tpl[state.tone], c))}</textarea>
+    <div class="toolbar" style="margin-top:12px"><button class="b p" data-act="shareCar">選擇好友並傳送</button></div>
+    <p class="hint">傳出去之前可以再改字。訊息會從你自己的 LINE 傳給客戶，不是機器人傳的。</p>` : '<div class="empty">沒有待提醒的車險</div>'}</div>`;
+}
+
+function renderBdays() {
+  const list = state.bdays.map((b) => ({ ...b, left: bdayLeft(b) })).sort((a, b) => a.left - b.left);
+  app.innerHTML = `<div class="toolbar"><button class="b p" data-act="bdayForm">＋ 新增生日</button></div>
+    ${list.length ? list.map((b) => `<div class="card"><div class="row"><div class="grow"><div class="t">${esc(b.name)}</div><div class="s">${b.year ? b.year + '/' : ''}${b.month}/${b.day}</div></div>
+      <span class="tag ${b.left <= 3 ? 'warn' : ''}">${b.left === 0 ? '今天' : b.left + ' 天後'}</span></div>
+      <div class="toolbar" style="margin:10px 0 0"><button class="b sm g" data-act="wish" data-id="${b.id}">傳祝福</button>${b.src === 'crm' ? '<span class="tag">來自 STARK CRM</span>' : `<button class="b sm" data-act="bdayForm" data-id="${b.id}">編輯</button><button class="b sm" data-act="del" data-kind="birthdays" data-id="${b.id}">刪除</button>`}</div></div>`).join('') : '<div class="empty">還沒有生日資料<br>也可以在聊天室打：生日 小美 3/15</div>'}`;
+}
+function bdayForm(id) {
+  const b = state.bdays.find((x) => x.id === id) || { name: '', month: '', day: '', year: '' };
+  app.innerHTML = `<div class="card"><div class="t">${id ? '編輯生日' : '新增生日'}</div>
+    <label>姓名</label><input id="f_name" value="${esc(b.name)}" maxlength="20">
+    <div class="grid2"><div><label>月</label><input id="f_m" type="number" min="1" max="12" value="${esc(b.month)}"></div><div><label>日</label><input id="f_d" type="number" min="1" max="31" value="${esc(b.day)}"></div></div>
+    <label>出生年（可不填）</label><input id="f_y" type="number" value="${esc(b.year || '')}">
+    <div class="toolbar" style="margin-top:14px"><button class="b p" data-act="bdaySave" data-id="${id || ''}">儲存</button><button class="b" data-act="go" data-to="bdays">取消</button></div></div>`;
+}
+function renderBdayWish() {
+  const list = state.bdays.map((b) => ({ ...b, left: bdayLeft(b) })).sort((a, b) => a.left - b.left);
+  const b = list.find((x) => x.id === state.wishSel) || list[0];
+  app.innerHTML = `<div class="card"><button class="b sm" data-act="go" data-to="bdays">← 返回</button>
+    ${b ? `<h2 style="margin:14px 0 6px">傳生日祝福給 ${esc(b.name)}</h2><textarea id="f_text" rows="4">${esc(fill(BDAY_TPL, b))}</textarea>
+    <div class="toolbar" style="margin-top:12px"><button class="b p" data-act="shareText">選擇好友並傳送</button></div>` : '<div class="empty">還沒有生日資料</div>'}</div>`;
+}
+
+function renderTodos() {
+  const list = state.todos.filter((t) => !t.done).sort((a, b) => (a.due || '9999').localeCompare(b.due || '9999') || (a.time || '').localeCompare(b.time || ''));
+  app.innerHTML = `<div class="card"><label style="margin-top:0">新增待辦</label><input id="f_c" placeholder="例如：送件資料" maxlength="100">
+    <div class="grid2"><div><label>日期</label><input id="f_due" type="date"></div><div><label>時間</label><input id="f_time" type="time"></div></div>
+    <div class="toolbar" style="margin-top:12px"><button class="b p" data-act="todoSave">加入</button></div></div>
+    ${list.length ? list.map((t) => `<div class="card"><div class="row"><div class="grow"><div class="t">${esc(t.content)}</div><div class="s">${esc(t.due || '未定日期')} ${esc(t.time || '')}</div></div>
+      <button class="b sm g" data-act="todoDone" data-id="${t.id}">完成</button><button class="b sm" data-act="del" data-kind="todos" data-id="${t.id}">刪除</button></div></div>`).join('') : '<div class="empty">沒有待辦</div>'}`;
+}
+
+function renderSettings() {
+  const st = state.settings; const tpl = { ...DEFAULT_TPL, ...(st.templates || {}) };
+  const CUR = { USD: '美元', JPY: '日圓', EUR: '歐元', CNY: '人民幣', HKD: '港幣', GBP: '英鎊', AUD: '澳幣', KRW: '韓元' };
+  app.innerHTML = `<div class="card"><div class="t">每日提醒</div>
+    <label>車險到期前幾天開始提醒</label><input id="s_days" type="number" min="1" max="90" value="${esc(st.remindDays || 30)}">
+    <label><input id="s_news" type="checkbox" style="width:auto" ${st.newsOn ? 'checked' : ''}> 每天早上 8 點附上早報（會用到推播額度）</label>
+    <label>提醒模板：親切版</label><textarea id="t_friendly" rows="3">${esc(tpl.friendly)}</textarea>
+    <label>簡潔版</label><textarea id="t_brief" rows="2">${esc(tpl.brief)}</textarea>
+    <label>正式版</label><textarea id="t_formal" rows="3">${esc(tpl.formal)}</textarea>
+    <p class="hint">可用的代碼：{姓名} {車牌} {險種} {到期日}</p>
+    <div class="toolbar"><button class="b p" data-act="saveSettings">儲存設定</button></div></div>
+    <div class="card"><div class="t">綁定 STARK CRM</div>
+    ${state.crmEmail ? `<p class="hint">已綁定：${esc(state.crmEmail)}<br>CRM 客戶的生日會自動出現在生日名冊和每天的提醒裡（唯讀，要改請到 CRM 改）。</p><button class="b" data-act="unlinkCrm">解除綁定</button>`
+      : `<p class="hint">用你的 STARK CRM 帳號登入一次，之後 CRM 客戶的生日會自動同步過來。密碼只用來登入 CRM，不會存起來。</p>
+      <label>CRM 帳號（Email）</label><input id="c_email" type="email" autocomplete="username">
+      <label>CRM 密碼</label><input id="c_pw" type="password" autocomplete="current-password">
+      <div class="toolbar" style="margin-top:12px"><button class="b p" data-act="linkCrm">登入並綁定</button></div>`}</div>
+    <div class="card"><div class="t">匯率到價提醒</div>
+    ${state.fx.map((a) => `<div class="row" style="margin-top:10px"><div class="grow">${esc(CUR[a.cur] || a.cur)}・${a.side === 'buy' ? '外幣換台幣' : '台幣換外幣'}・${esc(a.target)} ${esc(a.cond)}</div>
+      <span class="tag">${a.active ? '已啟用' : '已暫停'}</span>
+      <button class="b sm" data-act="fxToggle" data-id="${a.id}">${a.active ? '暫停' : '啟用'}</button><button class="b sm" data-act="del" data-kind="fxAlerts" data-id="${a.id}">刪除</button></div>`).join('') || '<p class="hint">還沒有設定</p>'}
+    <label>幣別</label><select id="x_cur">${Object.entries(CUR).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select>
+    <label>換匯方向</label><select id="x_side"><option value="sell">台幣換外幣（看銀行賣出）</option><option value="buy">外幣換台幣（看銀行買入）</option></select>
+    <div class="grid2"><div><label>目標匯率</label><input id="x_target" type="number" step="0.0001"></div><div><label>以上／以下</label><select id="x_cond"><option>以下</option><option>以上</option></select></div></div>
+    <div class="toolbar" style="margin-top:12px"><button class="b p" data-act="fxAdd">新增條件</button></div>
+    <p class="hint">銀行營業時間每 30 分鐘檢查一次臺灣銀行牌告，一天最多通知一次。</p></div>`;
+}
+
+function importForm() {
+  app.innerHTML = `<div class="card"><div class="t">匯入車險</div>
+    <p class="hint">一行一筆，格式：姓名,車牌,險種,到期日<br>例：小黃,ABC-1234,強制,2027-01-24<br>（可以從 Excel 複製貼上，用逗號或 Tab 分隔都可以，一次最多 300 筆）</p>
+    <textarea id="f_imp" rows="10"></textarea>
+    <div class="toolbar" style="margin-top:12px"><button class="b p" data-act="doImport">匯入</button><button class="b" data-act="go" data-to="cars">取消</button></div></div>`;
+}
+
+// ---------- 事件 ----------
+async function load() {
+  const [me, cars, bdays, todos, fx] = await Promise.all([api('me'), api('list', 'cars'), api('list', 'birthdays'), api('list', 'todos'), api('list', 'fxAlerts')]);
+  Object.assign(state, { settings: me.settings || {}, crmEmail: me.crmEmail || null, cars: cars.items, bdays: bdays.items, todos: todos.items, fx: fx.items });
+}
+async function reload() { await load(); render(); }
+
+document.addEventListener('click', async (e) => {
+  const tab = e.target.closest('#tabs button'); if (tab) { state.tab = tab.dataset.tab; render(); return; }
+  const el = e.target.closest('[data-act]'); if (!el) return;
+  const { act, id } = el.dataset;
+  try {
+    if (act === 'go') { state.tab = el.dataset.to; render(); }
+    else if (act === 'carForm') carForm(id);
+    else if (act === 'importForm') importForm();
+    else if (act === 'bdayForm') bdayForm(id);
+    else if (act === 'sel') { state.sendSel = id; renderSend(); }
+    else if (act === 'tone') { state.tone = el.dataset.k; renderSend(); }
+    else if (act === 'wish') { state.wishSel = id; state.tab = 'bday'; render(); }
+    else if (act === 'shareCar' || act === 'shareText') { const t = $('#f_text').value.trim(); if (!t) return toast('內容是空的'); await shareText(t); }
+    else if (act === 'del') { if (!confirm('確定刪除？')) return; await api('delete', el.dataset.kind, { id }); toast('已刪除'); await reload(); }
+    else if (act === 'carDone') { const c = state.cars.find((x) => x.id === id); await api('save', 'cars', { id, data: { ...c, done: true } }); toast('已標記完成'); await reload(); }
+    else if (act === 'carSave') {
+      const data = { name: $('#f_name').value.trim(), plate: $('#f_plate').value.trim(), type: $('#f_type').value, due: $('#f_due').value };
+      if (!data.name || !data.due) return toast('姓名和到期日要填');
+      await api('save', 'cars', { id: id || undefined, data }); toast('已儲存'); state.tab = 'cars'; await reload();
+    } else if (act === 'bdaySave') {
+      const data = { name: $('#f_name').value.trim(), month: $('#f_m').value, day: $('#f_d').value, year: $('#f_y').value || null };
+      if (!data.name) return toast('姓名要填');
+      await api('save', 'birthdays', { id: id || undefined, data }); toast('已儲存'); state.tab = 'bdays'; await reload();
+    } else if (act === 'todoSave') {
+      const data = { content: $('#f_c').value.trim(), due: $('#f_due').value, time: $('#f_time').value };
+      if (!data.content) return toast('內容要填');
+      await api('save', 'todos', { data }); toast('已加入'); await reload();
+    } else if (act === 'todoDone') { const t = state.todos.find((x) => x.id === id); await api('save', 'todos', { id, data: { ...t, done: true } }); toast('完成！'); await reload(); }
+    else if (act === 'saveSettings') {
+      await api('settings', null, { data: { remindDays: $('#s_days').value, newsOn: $('#s_news').checked, templates: { friendly: $('#t_friendly').value, brief: $('#t_brief').value, formal: $('#t_formal').value } } });
+      toast('設定已儲存'); await reload();
+    } else if (act === 'fxAdd') {
+      await api('save', 'fxAlerts', { data: { cur: $('#x_cur').value, side: $('#x_side').value, target: $('#x_target').value, cond: $('#x_cond').value } });
+      toast('已新增'); await reload();
+    } else if (act === 'fxToggle') { const a = state.fx.find((x) => x.id === id); await api('save', 'fxAlerts', { id, data: { ...a, active: !a.active } }); await reload(); }
+    else if (act === 'linkCrm') {
+      const email = $('#c_email').value.trim(), pw = $('#c_pw').value;
+      if (!email || !pw) return toast('帳號密碼要填');
+      if (!window.firebase || !window.STARK_FIREBASE_CONFIG) return toast('綁定功能還沒準備好');
+      const fb = firebase.apps.length ? firebase.app() : firebase.initializeApp(window.STARK_FIREBASE_CONFIG);
+      const auth = fb.auth(); await auth.setPersistence(firebase.auth.Auth.Persistence.NONE);
+      try {
+        const cred = await auth.signInWithEmailAndPassword(email, pw);
+        const r = await api('linkCrm', null, { data: { firebaseIdToken: await cred.user.getIdToken() } });
+        toast('綁定成功：' + (r.email || email));
+      } catch (err) { toast(/auth\//.test(err.code || '') ? 'CRM 帳號或密碼錯誤' : (err.message || '綁定失敗')); }
+      finally { await auth.signOut().catch(() => {}); }
+      await reload();
+    } else if (act === 'unlinkCrm') { if (!confirm('確定解除綁定？')) return; await api('unlinkCrm'); toast('已解除'); await reload(); }
+    else if (act === 'doImport') {
+      const rows = $('#f_imp').value.split(/\r?\n/).map((l) => l.split(/[,\t，]/).map((s) => s.trim())).filter((r) => r.length >= 4 && r[0])
+        .map(([name, plate, type, due]) => ({ name, plate, type, due: due.replace(/\//g, '-').replace(/-(\d)(?=-|$)/g, '-0$1') }));
+      const r = await api('import', 'cars', { data: rows }); toast(`匯入 ${r.imported} 筆`); state.tab = 'cars'; await reload();
+    }
+  } catch (err) { toast(err.message || '出錯了'); }
+});
+
+(async () => {
+  try {
+    await liff.init({ liffId: LIFF_ID });
+    if (!liff.isLoggedIn()) { liff.login(); return; }
+    const page = new URLSearchParams(location.search).get('page');
+    state.tab = ({ cars: 'cars', send: 'send', bdays: 'bdays', bday: 'bday', todos: 'todos', settings: 'settings' })[page] || 'cars';
+    await load(); render();
+  } catch (err) { app.innerHTML = `<div class="empty">${esc(err.message || '載入失敗')}</div>`; }
+})();
+</script>
+</body>
+</html>

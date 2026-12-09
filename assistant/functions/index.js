@@ -1,0 +1,380 @@
+// Stark業務助理（LINE 官方帳號後端）
+// 資料放在 Firestore 的 assistant/{LINE userId} 底下，每個人只看得到自己的資料。
+// 前端（瀏覽器）不能直接讀寫 assistant/**，一律經過這裡的程式並驗證 LINE 身分。
+'use strict';
+const crypto = require('crypto');
+const { onRequest } = require('firebase-functions/v2/https');
+const { onSchedule } = require('firebase-functions/v2/scheduler');
+const { defineSecret, defineString } = require('firebase-functions/params');
+const logger = require('firebase-functions/logger');
+const admin = require('firebase-admin');
+const P = require('./parse');
+const F = require('./flex');
+const S = require('./sources');
+
+admin.initializeApp();
+const db = admin.firestore();
+
+const LINE_CHANNEL_SECRET = defineSecret('ASSIST_LINE_CHANNEL_SECRET');
+const LINE_ACCESS_TOKEN = defineSecret('ASSIST_LINE_ACCESS_TOKEN');
+const INVITE_CODE = defineSecret('ASSIST_INVITE_CODE');
+const LOGIN_CHANNEL_ID = defineString('ASSIST_LOGIN_CHANNEL_ID', { default: '' });
+const LIFF_ID = defineString('ASSIST_LIFF_ID', { default: '' });
+const REGION = 'asia-east1';
+const MAX_ITEMS = 2000; // 每人每種資料上限，防濫用
+
+const liffUrl = () => (LIFF_ID.value() ? `https://liff.line.me/${LIFF_ID.value()}` : '');
+const userRef = (uid) => db.collection('assistant').doc(uid);
+const col = (uid, name) => userRef(uid).collection(name);
+
+// ---------- LINE API ----------
+async function lineApi(path, body) {
+  const res = await fetch(`https://api.line.me/v2/bot/${path}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${LINE_ACCESS_TOKEN.value()}` },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) logger.warn('LINE API', path, res.status, (await res.text()).slice(0, 300));
+  return res.ok;
+}
+const reply = (token, messages) => lineApi('message/reply', { replyToken: token, messages: [].concat(messages).slice(0, 5) });
+const push = (to, messages) => lineApi('message/push', { to, messages: [].concat(messages).slice(0, 5) });
+
+function verifySignature(rawBody, signature) {
+  if (!signature) return false;
+  const mac = crypto.createHmac('sha256', LINE_CHANNEL_SECRET.value()).update(rawBody).digest();
+  const sig = Buffer.from(signature, 'base64');
+  return sig.length === mac.length && crypto.timingSafeEqual(sig, mac);
+}
+
+// ---------- 資料查詢 ----------
+async function listAll(uid, name) {
+  const snap = await col(uid, name).limit(MAX_ITEMS).get();
+  return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+}
+// 已綁定 STARK CRM 的人：把 CRM 客戶的生日一起拿來（唯讀，只取姓名和生日）
+async function crmBirthdays(uid) {
+  const u = (await userRef(uid).get()).data() || {};
+  if (!u.crmUid) return [];
+  const m = await db.collection('members').doc(u.crmUid).get();
+  if (!m.exists || m.data().active !== true) return []; // CRM 帳號被停用就不讀
+  const snap = await db.collection('users').doc(u.crmUid).collection('items').where('type', '==', 'client').select('name', 'birthday').limit(5000).get();
+  const out = [];
+  snap.docs.forEach((d) => {
+    const x = d.data(); const mm = /^(\d{4})-(\d{2})-(\d{2})$/.exec(x.birthday || '');
+    if (mm && x.name) out.push({ id: 'crm_' + d.id, name: String(x.name).slice(0, 20), year: +mm[1], month: +mm[2], day: +mm[3], src: 'crm' });
+  });
+  return out;
+}
+async function allBirthdays(uid) {
+  const [own, crm] = await Promise.all([listAll(uid, 'birthdays'), crmBirthdays(uid).catch((e) => { logger.warn('crm read', e); return []; })]);
+  const seen = new Set(own.map((b) => `${b.name}|${b.month}|${b.day}`));
+  return own.concat(crm.filter((b) => !seen.has(`${b.name}|${b.month}|${b.day}`)));
+}
+async function addItem(uid, name, data) {
+  const cnt = (await col(uid, name).count().get()).data().count;
+  if (cnt >= MAX_ITEMS) throw new Error('資料已達上限');
+  const ref = await col(uid, name).add({ ...data, createdAt: admin.firestore.FieldValue.serverTimestamp() });
+  return ref.id;
+}
+
+function carsWithLeft(cars, now) {
+  const t = P.todayStr(now);
+  return cars.map((c) => ({ ...c, left: P.daysBetween(t, c.due) })).sort((a, b) => a.due.localeCompare(b.due));
+}
+function carsInMonth(cars, offset, now) {
+  const t = P.today(now);
+  const d = new Date(Date.UTC(t.y, t.m - 1 + offset, 1));
+  const key = `${d.getUTCFullYear()}-${P.pad(d.getUTCMonth() + 1)}`;
+  return carsWithLeft(cars, now).filter((c) => c.due.startsWith(key));
+}
+function bdaysWithLeft(bdays, now) {
+  const t = P.today(now); const ts = P.todayStr(now);
+  return bdays.map((b) => {
+    let y = t.y;
+    if (b.month < t.m || (b.month === t.m && b.day < t.d)) y += 1;
+    const d = (b.month === 2 && b.day === 29 && !(y % 4 === 0 && (y % 100 !== 0 || y % 400 === 0))) ? 28 : b.day;
+    return { ...b, left: P.daysBetween(ts, P.ymd(y, b.month, d)) };
+  }).sort((a, b) => a.left - b.left);
+}
+
+async function getFx() {
+  const ref = db.collection('assistantCache').doc('fx');
+  const snap = await ref.get();
+  if (snap.exists && Date.now() - snap.data().at < 10 * 60e3) return snap.data();
+  const fx = await S.fetchFx();
+  const data = { ...fx, at: Date.now() };
+  await ref.set(data);
+  return data;
+}
+async function getNews() {
+  const ref = db.collection('assistantCache').doc('news');
+  const snap = await ref.get();
+  if (snap.exists && Date.now() - snap.data().at < 60 * 60e3) return snap.data().items;
+  const items = await S.fetchNews();
+  await ref.set({ items, at: Date.now() });
+  return items;
+}
+const dateLabel = (now = new Date()) => { const t = P.today(now); const w = '日一二三四五六'[new Date(Date.UTC(t.y, t.m - 1, t.d)).getUTCDay()]; return `${t.m}/${t.d}（${w}）`; };
+
+// ---------- 開通 ----------
+async function ensureMember(uid) {
+  const snap = await userRef(uid).get();
+  return snap.exists && snap.data().active === true;
+}
+
+// ---------- 文字指令 ----------
+async function handleText(uid, text) {
+  const s = text.trim();
+  const now = new Date();
+  if (/^(說明|help|用法|\?|？)$/i.test(s)) return F.textMsg(F.HELP);
+  if (s.startsWith('車險 ')) {
+    const r = P.parseCar(s, now); if (r.error) return F.textMsg(r.error);
+    const id = await addItem(uid, 'cars', { ...r.car, done: false }); return F.carSaved(r.car, id);
+  }
+  if (s.startsWith('生日 ')) {
+    const r = P.parseBirthday(s); if (r.error) return F.textMsg(r.error);
+    const id = await addItem(uid, 'birthdays', r.birthday); return F.birthdaySaved(r.birthday, id);
+  }
+  if (s.startsWith('待辦 ')) {
+    const r = P.parseTodo(s, now); if (r.error) return F.textMsg(r.error);
+    const id = await addItem(uid, 'todos', { ...r.todo, done: false }); return F.todoSaved(r.todo, id);
+  }
+  let m = s.match(/^匯率提醒\s+(\S+)\s+([\d.]+)\s*(以下|以上)?$/);
+  if (m) {
+    const cur = P.CUR[m[1]] || (/^[A-Z]{3}$/.test(m[1]) ? m[1] : null);
+    const target = parseFloat(m[2]);
+    if (!cur || !(target > 0)) return F.textMsg('格式：匯率提醒 美元 32 以下');
+    const cond = m[3] || '以下';
+    await addItem(uid, 'fxAlerts', { cur, side: 'sell', target, cond, active: true, lastHit: null });
+    return F.textMsg(`好，${P.CUR_NAME[cur] || cur}（台幣換外幣，看銀行賣出）${cond === '以下' ? '跌到' : '漲到'} ${target} ${cond}時通知你。\n銀行營業時間每 30 分鐘檢查一次。`);
+  }
+  if (s === '本月車險' || s === '下個月車險') {
+    const cars = (await listAll(uid, 'cars')).filter((c) => !c.done);
+    return F.carList(s, carsInMonth(cars, s === '本月車險' ? 0 : 1, now), liffUrl(), { withDone: true });
+  }
+  if (s === '車險名冊' || s === '車險') {
+    const cars = carsWithLeft((await listAll(uid, 'cars')).filter((c) => !c.done), now);
+    return F.carList('車險名冊', cars, liffUrl(), { withDone: true });
+  }
+  if (s === '本月生日') {
+    const t = P.today(now);
+    const list = bdaysWithLeft(await allBirthdays(uid), now).filter((b) => b.month === t.m).sort((a, b) => a.day - b.day);
+    return F.birthdayList(`${t.m} 月生日`, list, liffUrl());
+  }
+  if (s === '生日名冊') {
+    return F.birthdayList('生日名冊（近期優先）', bdaysWithLeft(await allBirthdays(uid), now), liffUrl());
+  }
+  if (s === '待辦' || s === '待辦事項') {
+    const todos = (await listAll(uid, 'todos')).filter((t) => !t.done)
+      .sort((a, b) => (a.due || '9999').localeCompare(b.due || '9999') || (a.time || '').localeCompare(b.time || ''));
+    return F.todoList('待辦事項', todos, liffUrl());
+  }
+  if (s === '匯率') {
+    try { return F.fxCard(await getFx()); } catch (e) { logger.warn(e); return F.textMsg('匯率暫時抓不到，等一下再試'); }
+  }
+  if (s === '早報') {
+    try { return F.newsCard(await getNews(), dateLabel(now)); } catch (e) { logger.warn(e); return F.textMsg('新聞暫時抓不到，等一下再試'); }
+  }
+  if (s === '開啟早報' || s === '關閉早報') {
+    await userRef(uid).set({ settings: { newsOn: s === '開啟早報' } }, { merge: true });
+    return F.textMsg(s === '開啟早報' ? '好，每天早上 8 點的提醒會附上早報。' : '好，早報關掉了，想看隨時打「早報」。');
+  }
+  return F.textMsg('我看不懂這句，打「說明」看用法。');
+}
+
+async function handlePostback(uid, data) {
+  const q = new URLSearchParams(data);
+  const id = q.get('id'); const act = q.get('act');
+  if (!id || !/^[A-Za-z0-9]{10,40}$/.test(id)) return F.textMsg('這個按鈕已失效');
+  const map = { delCar: ['cars', 'del'], doneCar: ['cars', 'done'], delBday: ['birthdays', 'del'], delTodo: ['todos', 'del'], doneTodo: ['todos', 'done'] };
+  const hit = map[act]; if (!hit) return F.textMsg('這個按鈕已失效');
+  const ref = col(uid, hit[0]).doc(id);
+  const snap = await ref.get();
+  if (!snap.exists) return F.textMsg('這筆資料已經不在了');
+  if (hit[1] === 'del') { await ref.delete(); return F.textMsg('已刪除'); }
+  await ref.update({ done: true, doneAt: admin.firestore.FieldValue.serverTimestamp() });
+  return F.textMsg('已標記完成');
+}
+
+// ---------- Webhook ----------
+exports.assistantWebhook = onRequest({ region: REGION, secrets: [LINE_CHANNEL_SECRET, LINE_ACCESS_TOKEN, INVITE_CODE], maxInstances: 5 }, async (req, res) => {
+  if (req.method !== 'POST' || !verifySignature(req.rawBody, req.get('x-line-signature'))) { res.status(403).send('forbidden'); return; }
+  res.status(200).send('ok');
+  const events = (req.body && req.body.events) || [];
+  for (const ev of events) {
+    try {
+      const uid = ev.source && ev.source.userId;
+      if (!uid || ev.source.type !== 'user') continue; // 只在一對一聊天使用
+      if (ev.type === 'follow') {
+        await reply(ev.replyToken, F.textMsg('歡迎使用 Stark業務助理！\n請先輸入開通碼：開通 你的開通碼'));
+        continue;
+      }
+      const member = await ensureMember(uid);
+      if (ev.type === 'message' && ev.message.type === 'text') {
+        const t = ev.message.text.trim();
+        const m = t.match(/^開通\s+(\S+)$/);
+        if (m) {
+          const ok = m[1].length === INVITE_CODE.value().length && crypto.timingSafeEqual(Buffer.from(m[1]), Buffer.from(INVITE_CODE.value()));
+          if (ok) {
+            await userRef(uid).set({ active: true, activatedAt: admin.firestore.FieldValue.serverTimestamp(), settings: { remindDays: 30, newsOn: false } }, { merge: true });
+            await reply(ev.replyToken, F.textMsg('開通成功！\n\n' + F.HELP));
+          } else {
+            await reply(ev.replyToken, F.textMsg('開通碼不對，請跟老蔡確認。'));
+          }
+          continue;
+        }
+        if (!member) { await reply(ev.replyToken, F.textMsg('請先輸入開通碼：開通 你的開通碼')); continue; }
+        await reply(ev.replyToken, await handleText(uid, t));
+      } else if (ev.type === 'postback' && member) {
+        await reply(ev.replyToken, await handlePostback(uid, ev.postback.data || ''));
+      }
+    } catch (e) {
+      logger.error('event failed', e);
+      if (ev.replyToken) await reply(ev.replyToken, F.textMsg('出了一點問題，請再試一次。')).catch(() => {});
+    }
+  }
+});
+
+// ---------- 每天 8:00 推播（有東西才推，省推播額度） ----------
+exports.assistantDaily = onSchedule({ region: REGION, schedule: '0 8 * * *', timeZone: 'Asia/Taipei', secrets: [LINE_ACCESS_TOKEN] }, async () => {
+  const now = new Date();
+  const users = await db.collection('assistant').where('active', '==', true).get();
+  let news = null;
+  for (const u of users.docs) {
+    try {
+      const uid = u.id; const st = u.data().settings || {};
+      const days = Math.min(Math.max(+st.remindDays || 30, 1), 90);
+      const msgs = [];
+      const cars = carsWithLeft((await listAll(uid, 'cars')).filter((c) => !c.done), now).filter((c) => c.left <= days && c.left >= -7);
+      if (cars.length) msgs.push(F.carList('車險到期提醒', cars, liffUrl(), { withDone: true }));
+      const bd = bdaysWithLeft(await allBirthdays(uid), now).filter((b) => b.left <= 3);
+      if (bd.length) msgs.push(F.birthdayList('近 3 天生日', bd, liffUrl()));
+      const ts = P.todayStr(now);
+      const todos = (await listAll(uid, 'todos')).filter((t) => !t.done && t.due && t.due <= ts);
+      if (todos.length) msgs.push(F.todoList('今天的待辦', todos, liffUrl()));
+      if (st.newsOn) {
+        if (!news) news = await getNews().catch(() => []);
+        if (news.length) msgs.push(F.newsCard(news, dateLabel(now)));
+      }
+      if (msgs.length) await push(uid, msgs); // 一次推最多 5 則卡片，只算一次推播
+    } catch (e) { logger.error('daily failed', u.id, e); }
+  }
+});
+
+// ---------- 匯率到價（銀行營業時間每 30 分鐘） ----------
+exports.assistantFxWatch = onSchedule({ region: REGION, schedule: '*/30 9-16 * * 1-5', timeZone: 'Asia/Taipei', secrets: [LINE_ACCESS_TOKEN] }, async () => {
+  const users = await db.collection('assistant').where('active', '==', true).get();
+  const alerts = [];
+  for (const u of users.docs) {
+    const snap = await col(u.id, 'fxAlerts').where('active', '==', true).get();
+    snap.docs.forEach((d) => alerts.push(d));
+  }
+  if (!alerts.length) return;
+  const fx = await getFx();
+  const ts = P.todayStr();
+  for (const a of alerts) {
+    const d = a.data(); const r = fx.rates[d.cur]; if (!r) continue;
+    if (d.lastHit === ts) continue; // 一天最多通知一次
+    const price = d.side === 'buy' ? r.buy : r.sell;
+    const hit = d.cond === '以上' ? price >= d.target : price <= d.target;
+    if (!hit) continue;
+    const uid = a.ref.parent.parent.id;
+    await push(uid, F.textMsg(`匯率到價提醒\n${P.CUR_NAME[d.cur] || d.cur} 銀行賣出 ${price}，已${d.cond === '以上' ? '漲到' : '跌到'}你設的 ${d.target} ${d.cond}。\n（臺灣銀行牌告即期，${fx.time}）`));
+    await a.ref.update({ lastHit: ts });
+  }
+});
+
+// ---------- 管理頁 API（LIFF 用） ----------
+async function verifyIdToken(idToken) {
+  const res = await fetch('https://api.line.me/oauth2/v2.1/verify', {
+    method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ id_token: idToken, client_id: LOGIN_CHANNEL_ID.value() }),
+  });
+  if (!res.ok) return null;
+  const j = await res.json();
+  return j.sub || null;
+}
+const KINDS = {
+  cars: (b) => {
+    const type = P.parseCarType(String(b.type || ''));
+    if (!type || !/^\d{4}-\d{2}-\d{2}$/.test(b.due || '')) return null;
+    return { name: String(b.name || '').slice(0, 20), type, plate: String(b.plate || '').slice(0, 30), due: b.due, done: !!b.done };
+  },
+  birthdays: (b) => {
+    const month = +b.month, day = +b.day;
+    if (!(month >= 1 && month <= 12 && day >= 1 && day <= 31)) return null;
+    return { name: String(b.name || '').slice(0, 20), month, day, year: b.year ? +b.year : null };
+  },
+  todos: (b) => {
+    if (!b.content) return null;
+    return { content: String(b.content).slice(0, 100), due: /^\d{4}-\d{2}-\d{2}$/.test(b.due || '') ? b.due : null, time: /^\d{2}:\d{2}$/.test(b.time || '') ? b.time : null, done: !!b.done };
+  },
+  fxAlerts: (b) => {
+    const target = parseFloat(b.target);
+    if (!P.CUR_NAME[b.cur] || !(target > 0)) return null;
+    return { cur: b.cur, side: b.side === 'buy' ? 'buy' : 'sell', target, cond: b.cond === '以上' ? '以上' : '以下', active: b.active !== false, lastHit: null };
+  },
+};
+
+exports.assistantApi = onRequest({ region: REGION, maxInstances: 5 }, async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  if (req.method !== 'POST') { res.status(405).send(''); return; }
+  try {
+    const auth = req.get('authorization') || '';
+    const uid = auth.startsWith('Bearer ') ? await verifyIdToken(auth.slice(7)) : null;
+    if (!uid) { res.status(401).json({ error: '請從 LINE 打開' }); return; }
+    if (!(await ensureMember(uid))) { res.status(403).json({ error: '請先在聊天室輸入開通碼' }); return; }
+    const { op, kind, id, data } = req.body || {};
+    if (op === 'me') {
+      const u = (await userRef(uid).get()).data() || {};
+      res.json({ settings: u.settings || {}, crmEmail: u.crmUid ? (u.crmEmail || '已綁定') : null }); return;
+    }
+    if (op === 'linkCrm') {
+      // 用 CRM 帳號登入後拿到的 Firebase ID token 證明帳號是他本人的
+      let dec;
+      try { dec = await admin.auth().verifyIdToken(String((data && data.firebaseIdToken) || '')); } catch (e) { res.status(400).json({ error: 'CRM 登入驗證失敗' }); return; }
+      const m = await db.collection('members').doc(dec.uid).get();
+      if (!m.exists || m.data().active !== true) { res.status(403).json({ error: '這個 CRM 帳號還沒開通或已停用' }); return; }
+      await userRef(uid).set({ crmUid: dec.uid, crmEmail: dec.email || '', crmLinkedAt: admin.firestore.FieldValue.serverTimestamp() }, { merge: true });
+      res.json({ ok: true, email: dec.email || '' }); return;
+    }
+    if (op === 'unlinkCrm') {
+      await userRef(uid).update({ crmUid: admin.firestore.FieldValue.delete(), crmEmail: admin.firestore.FieldValue.delete() });
+      res.json({ ok: true }); return;
+    }
+    if (op === 'settings') {
+      const remindDays = Math.min(Math.max(parseInt(data && data.remindDays, 10) || 30, 1), 90);
+      const tpl = {};
+      ['friendly', 'brief', 'formal'].forEach((k) => { if (data && typeof data.templates?.[k] === 'string') tpl[k] = data.templates[k].slice(0, 500); });
+      await userRef(uid).set({ settings: { remindDays, newsOn: !!(data && data.newsOn), templates: tpl } }, { merge: true });
+      res.json({ ok: true }); return;
+    }
+    if (!KINDS[kind]) { res.status(400).json({ error: 'bad kind' }); return; }
+    if (op === 'list') { res.json({ items: kind === 'birthdays' ? await allBirthdays(uid) : await listAll(uid, kind) }); return; }
+    if (op === 'save') {
+      const clean = KINDS[kind](data || {}); if (!clean) { res.status(400).json({ error: '資料格式不對' }); return; }
+      if (id) {
+        if (!/^[A-Za-z0-9]{10,40}$/.test(id)) { res.status(400).json({ error: 'bad id' }); return; }
+        await col(uid, kind).doc(id).set(clean, { merge: true }); res.json({ id }); return;
+      }
+      res.json({ id: await addItem(uid, kind, clean) }); return;
+    }
+    if (op === 'delete' && /^[A-Za-z0-9]{10,40}$/.test(id || '')) { await col(uid, kind).doc(id).delete(); res.json({ ok: true }); return; }
+    if (op === 'import' && kind === 'cars' && Array.isArray(data)) {
+      let n = 0; const batch = db.batch();
+      for (const row of data.slice(0, 300)) {
+        const clean = KINDS.cars(row); if (!clean) continue;
+        batch.set(col(uid, 'cars').doc(), { ...clean, createdAt: admin.firestore.FieldValue.serverTimestamp() }); n++;
+      }
+      await batch.commit(); res.json({ imported: n }); return;
+    }
+    res.status(400).json({ error: 'bad op' });
+  } catch (e) {
+    logger.error('api failed', e);
+    res.status(500).json({ error: '伺服器出錯' });
+  }
+});
+
+// 本機測試用（部署時不會匯出）
+if (process.env.STARK_TEST) module.exports.__test = { handleText, handlePostback, carsInMonth, carsWithLeft, bdaysWithLeft, verifySignature };
