@@ -1,4 +1,5 @@
 // 建立圖文選單並設為預設：ASSIST_LINE_ACCESS_TOKEN=... ASSIST_LIFF_ID=... node setup.js
+// 圖文選單：8 格（本月車險、下個月車險、車險名冊、傳到期提醒、本月生日、待辦事項、匯率、早報）
 'use strict';
 const fs = require('fs');
 const path = require('path');
