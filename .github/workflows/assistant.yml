@@ -16,8 +16,7 @@ env:
 
 jobs:
   deploy:
-    # 金鑰都設好後，在 GitHub 的 Variables 加 ASSIST_READY=true 才會真的部署
-    if: github.ref == 'refs/heads/assistant' && vars.ASSIST_READY == 'true'
+    if: github.ref == 'refs/heads/assistant'
     runs-on: ubuntu-latest
     permissions:
       contents: read
