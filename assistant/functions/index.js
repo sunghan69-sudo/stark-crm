@@ -58,6 +58,15 @@ async function crmBirthdays(uid) {
   if (!u.crmUid) return [];
   const m = await db.collection('members').doc(u.crmUid).get();
   if (!m.exists || m.data().active !== true) return []; // CRM 帳號被停用就不讀
+  const cacheRef = userRef(uid).collection('cache').doc('crmBirthdays');
+  const c = await cacheRef.get();
+  if (c.exists && c.data().crmUid === u.crmUid && Date.now() - c.data().at < 12 * 3600e3) return c.data().items;
+  const items = await readCrmBirthdays(u.crmUid);
+  await cacheRef.set({ crmUid: u.crmUid, at: Date.now(), items }); // 快取 12 小時，省 CRM 讀取次數
+  return items;
+}
+async function readCrmBirthdays(crmUid) {
+  const u = { crmUid };
   const snap = await db.collection('users').doc(u.crmUid).collection('items').where('type', '==', 'client').select('name', 'birthday').limit(5000).get();
   const out = [];
   snap.docs.forEach((d) => {
@@ -70,6 +79,10 @@ async function allBirthdays(uid) {
   const [own, crm] = await Promise.all([listAll(uid, 'birthdays'), crmBirthdays(uid).catch((e) => { logger.warn('crm read', e); return []; })]);
   const seen = new Set(own.map((b) => `${b.name}|${b.month}|${b.day}`));
   return own.concat(crm.filter((b) => !seen.has(`${b.name}|${b.month}|${b.day}`)));
+}
+async function openItems(uid, name) {
+  const snap = await col(uid, name).where('done', '==', false).limit(MAX_ITEMS).get();
+  return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
 }
 async function addItem(uid, name, data) {
   const cnt = (await col(uid, name).count().get()).data().count;
@@ -200,7 +213,7 @@ async function handlePostback(uid, data) {
 // ---------- Webhook ----------
 exports.assistantWebhook = onRequest({ region: REGION, secrets: [LINE_CHANNEL_SECRET, LINE_ACCESS_TOKEN, INVITE_CODE], maxInstances: 5 }, async (req, res) => {
   if (req.method !== 'POST' || !verifySignature(req.rawBody, req.get('x-line-signature'))) { res.status(403).send('forbidden'); return; }
-  res.status(200).send('ok');
+  // Cloud Functions v2 送出回應後會限制 CPU，所以先處理完所有事件再回 200
   const events = (req.body && req.body.events) || [];
   for (const ev of events) {
     try {
@@ -215,9 +228,16 @@ exports.assistantWebhook = onRequest({ region: REGION, secrets: [LINE_CHANNEL_SE
         const t = ev.message.text.trim();
         const m = t.match(/^開通\s+(\S+)$/);
         if (m) {
-          const ok = m[1].length === INVITE_CODE.value().length && crypto.timingSafeEqual(Buffer.from(m[1]), Buffer.from(INVITE_CODE.value()));
+          const u = (await userRef(uid).get()).data() || {};
+          if (u.lockedUntil && u.lockedUntil > Date.now()) { await reply(ev.replyToken, F.textMsg('輸入錯誤太多次，請 15 分鐘後再試。')); continue; }
+          const a = Buffer.from(m[1], 'utf8'), b = Buffer.from(INVITE_CODE.value(), 'utf8');
+          const ok = a.length === b.length && crypto.timingSafeEqual(a, b);
+          if (!ok) {
+            const fails = (u.failCount || 0) + 1;
+            await userRef(uid).set(fails >= 5 ? { failCount: 0, lockedUntil: Date.now() + 15 * 60e3 } : { failCount: fails }, { merge: true });
+          }
           if (ok) {
-            await userRef(uid).set({ active: true, activatedAt: admin.firestore.FieldValue.serverTimestamp(), settings: { remindDays: 30, newsOn: false } }, { merge: true });
+            await userRef(uid).set({ active: true, failCount: 0, activatedAt: admin.firestore.FieldValue.serverTimestamp(), settings: { remindDays: 30, newsOn: false } }, { merge: true });
             await reply(ev.replyToken, F.textMsg('開通成功！\n\n' + F.HELP));
           } else {
             await reply(ev.replyToken, F.textMsg('開通碼不對，請跟老蔡確認。'));
@@ -234,10 +254,13 @@ exports.assistantWebhook = onRequest({ region: REGION, secrets: [LINE_CHANNEL_SE
       if (ev.replyToken) await reply(ev.replyToken, F.textMsg('出了一點問題，請再試一次。')).catch(() => {});
     }
   }
+  res.status(200).send('ok');
 });
 
 // ---------- 每天 8:00 推播（有東西才推，省推播額度） ----------
-exports.assistantDaily = onSchedule({ region: REGION, schedule: '0 8 * * *', timeZone: 'Asia/Taipei', secrets: [LINE_ACCESS_TOKEN] }, async () => {
+// 車險只在到期前「提醒天數、14、7、3、1、0 天」和過期當週的第 1、3 天推，不要天天推同一張
+const carMilestone = (left, days) => [days, 14, 7, 3, 1, 0, -1, -3].includes(left) && left <= days;
+exports.assistantDaily = onSchedule({ region: REGION, schedule: '0 8 * * *', timeZone: 'Asia/Taipei', secrets: [LINE_ACCESS_TOKEN], timeoutSeconds: 300 }, async () => {
   const now = new Date();
   const users = await db.collection('assistant').where('active', '==', true).get();
   let news = null;
@@ -246,12 +269,12 @@ exports.assistantDaily = onSchedule({ region: REGION, schedule: '0 8 * * *', tim
       const uid = u.id; const st = u.data().settings || {};
       const days = Math.min(Math.max(+st.remindDays || 30, 1), 90);
       const msgs = [];
-      const cars = carsWithLeft((await listAll(uid, 'cars')).filter((c) => !c.done), now).filter((c) => c.left <= days && c.left >= -7);
+      const cars = carsWithLeft(await openItems(uid, 'cars'), now).filter((c) => carMilestone(c.left, days));
       if (cars.length) msgs.push(F.carList('車險到期提醒', cars, liffUrl(), { withDone: true }));
-      const bd = bdaysWithLeft(await allBirthdays(uid), now).filter((b) => b.left <= 3);
-      if (bd.length) msgs.push(F.birthdayList('近 3 天生日', bd, liffUrl()));
+      const bd = bdaysWithLeft(await allBirthdays(uid), now).filter((b) => b.left === 0 || b.left === 3);
+      if (bd.length) msgs.push(F.birthdayList('生日提醒（今天／3 天後）', bd, liffUrl()));
       const ts = P.todayStr(now);
-      const todos = (await listAll(uid, 'todos')).filter((t) => !t.done && t.due && t.due <= ts);
+      const todos = (await openItems(uid, 'todos')).filter((t) => t.due && t.due <= ts);
       if (todos.length) msgs.push(F.todoList('今天的待辦', todos, liffUrl()));
       if (st.newsOn) {
         if (!news) news = await getNews().catch(() => []);
@@ -263,7 +286,7 @@ exports.assistantDaily = onSchedule({ region: REGION, schedule: '0 8 * * *', tim
 });
 
 // ---------- 匯率到價（銀行營業時間每 30 分鐘） ----------
-exports.assistantFxWatch = onSchedule({ region: REGION, schedule: '*/30 9-16 * * 1-5', timeZone: 'Asia/Taipei', secrets: [LINE_ACCESS_TOKEN] }, async () => {
+exports.assistantFxWatch = onSchedule({ region: REGION, schedule: '*/30 9-16 * * 1-5', timeZone: 'Asia/Taipei', secrets: [LINE_ACCESS_TOKEN], timeoutSeconds: 120 }, async () => {
   const users = await db.collection('assistant').where('active', '==', true).get();
   const alerts = [];
   for (const u of users.docs) {
@@ -273,6 +296,7 @@ exports.assistantFxWatch = onSchedule({ region: REGION, schedule: '*/30 9-16 * *
   if (!alerts.length) return;
   const fx = await getFx();
   const ts = P.todayStr();
+  const byUser = new Map(); // 同一個人同時有好幾個到價，合成一則，只扣一次推播額度
   for (const a of alerts) {
     const d = a.data(); const r = fx.rates[d.cur]; if (!r) continue;
     if (d.lastHit === ts) continue; // 一天最多通知一次
@@ -280,8 +304,12 @@ exports.assistantFxWatch = onSchedule({ region: REGION, schedule: '*/30 9-16 * *
     const hit = d.cond === '以上' ? price >= d.target : price <= d.target;
     if (!hit) continue;
     const uid = a.ref.parent.parent.id;
-    await push(uid, F.textMsg(`匯率到價提醒\n${P.CUR_NAME[d.cur] || d.cur} 銀行賣出 ${price}，已${d.cond === '以上' ? '漲到' : '跌到'}你設的 ${d.target} ${d.cond}。\n（臺灣銀行牌告即期，${fx.time}）`));
-    await a.ref.update({ lastHit: ts });
+    if (!byUser.has(uid)) byUser.set(uid, []);
+    byUser.get(uid).push({ a, line: `${P.CUR_NAME[d.cur] || d.cur} 銀行${d.side === 'buy' ? '買入' : '賣出'} ${price}，已${d.cond === '以上' ? '漲到' : '跌到'}你設的 ${d.target} ${d.cond}` });
+  }
+  for (const [uid, hits] of byUser) {
+    const sent = await push(uid, F.textMsg(`匯率到價提醒\n${hits.map((h) => h.line).join('\n')}\n（臺灣銀行牌告即期，${fx.time}）`));
+    if (sent) for (const h of hits) await h.a.ref.update({ lastHit: ts });
   }
 });
 
@@ -336,11 +364,15 @@ exports.assistantApi = onRequest({ region: REGION, maxInstances: 5 }, async (req
       try { dec = await admin.auth().verifyIdToken(String((data && data.firebaseIdToken) || '')); } catch (e) { res.status(400).json({ error: 'CRM 登入驗證失敗' }); return; }
       const m = await db.collection('members').doc(dec.uid).get();
       if (!m.exists || m.data().active !== true) { res.status(403).json({ error: '這個 CRM 帳號還沒開通或已停用' }); return; }
+      const taken = await db.collection('assistant').where('crmUid', '==', dec.uid).limit(2).get();
+      if (taken.docs.some((d) => d.id !== uid)) { res.status(409).json({ error: '這個 CRM 帳號已經綁在另一個 LINE 上，請先從那邊解除綁定' }); return; }
       await userRef(uid).set({ crmUid: dec.uid, crmEmail: dec.email || '', crmLinkedAt: admin.firestore.FieldValue.serverTimestamp() }, { merge: true });
+      await userRef(uid).collection('cache').doc('crmBirthdays').delete().catch(() => {});
       res.json({ ok: true, email: dec.email || '' }); return;
     }
     if (op === 'unlinkCrm') {
       await userRef(uid).update({ crmUid: admin.firestore.FieldValue.delete(), crmEmail: admin.firestore.FieldValue.delete() });
+      await userRef(uid).collection('cache').doc('crmBirthdays').delete().catch(() => {});
       res.json({ ok: true }); return;
     }
     if (op === 'settings') {
@@ -356,12 +388,16 @@ exports.assistantApi = onRequest({ region: REGION, maxInstances: 5 }, async (req
       const clean = KINDS[kind](data || {}); if (!clean) { res.status(400).json({ error: '資料格式不對' }); return; }
       if (id) {
         if (!/^[A-Za-z0-9]{10,40}$/.test(id)) { res.status(400).json({ error: 'bad id' }); return; }
-        await col(uid, kind).doc(id).set(clean, { merge: true }); res.json({ id }); return;
+        const ref = col(uid, kind).doc(id);
+        if (!(await ref.get()).exists) { res.status(404).json({ error: '這筆資料已經不在了' }); return; }
+        await ref.update({ ...clean, updatedAt: admin.firestore.FieldValue.serverTimestamp() }); res.json({ id }); return;
       }
       res.json({ id: await addItem(uid, kind, clean) }); return;
     }
     if (op === 'delete' && /^[A-Za-z0-9]{10,40}$/.test(id || '')) { await col(uid, kind).doc(id).delete(); res.json({ ok: true }); return; }
     if (op === 'import' && kind === 'cars' && Array.isArray(data)) {
+      const have = (await col(uid, 'cars').count().get()).data().count;
+      if (have + Math.min(data.length, 300) > MAX_ITEMS) { res.status(400).json({ error: `超過上限 ${MAX_ITEMS} 筆` }); return; }
       let n = 0; const batch = db.batch();
       for (const row of data.slice(0, 300)) {
         const clean = KINDS.cars(row); if (!clean) continue;

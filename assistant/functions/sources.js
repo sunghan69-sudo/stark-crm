@@ -18,7 +18,7 @@ function parseBotCsv(csv) {
 }
 
 async function fetchFx() {
-  const res = await fetch('https://rate.bot.com.tw/xrt/flcsv/0/day', { headers: { 'User-Agent': 'StarkAssistant/1.0' } });
+  const res = await fetch('https://rate.bot.com.tw/xrt/flcsv/0/day', { headers: { 'User-Agent': 'StarkAssistant/1.0' }, signal: AbortSignal.timeout(8000) });
   if (!res.ok) throw new Error('fx http ' + res.status);
   const buf = Buffer.from(await res.arrayBuffer());
   let text = buf.toString('utf8');
@@ -48,7 +48,7 @@ function parseRss(xml) {
 }
 
 async function fetchNews() {
-  const res = await fetch('https://news.google.com/rss?hl=zh-TW&gl=TW&ceid=TW:zh-Hant', { headers: { 'User-Agent': 'StarkAssistant/1.0' } });
+  const res = await fetch('https://news.google.com/rss?hl=zh-TW&gl=TW&ceid=TW:zh-Hant', { headers: { 'User-Agent': 'StarkAssistant/1.0' }, signal: AbortSignal.timeout(8000) });
   if (!res.ok) throw new Error('news http ' + res.status);
   return parseRss(await res.text());
 }
