@@ -1,17 +1,17 @@
 # Graph Report - stark-crm  (2026-12-09)
 
 ## Corpus Check
-- 28 files · ~16,796 words
+- 28 files · ~16,859 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 5 file(s) not represented in the graph (top: (none) 2, .rules 1, .gs 1)
 
 ## Summary
-- 612 nodes · 1088 edges · 25 communities (20 shown, 5 thin omitted)
+- 613 nodes · 1091 edges · 25 communities (20 shown, 5 thin omitted)
 - Extraction: 94% EXTRACTED · 6% INFERRED · 0% AMBIGUOUS · INFERRED: 64 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `9f878214`
+- Built from commit: `37f339e6`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -49,8 +49,8 @@
 6. `with` - 13 edges
 7. `vMarket()` - 11 edges
 8. `deathSec()` - 11 edges
-9. `openShareDialog()` - 11 edges
-10. `openInvShareDialog()` - 11 edges
+9. `vInv()` - 11 edges
+10. `openShareDialog()` - 11 edges
 
 ## Surprising Connections (you probably didn't know these)
 - `史塔克客戶管理系統（STARK CRM）程式結構` --references--> `initStore()`  [INFERRED]
@@ -119,7 +119,7 @@ Nodes (21): BANKS, CO_LOGO, CO_STYLE, copy(), COV, DEF_PROFILE, DEF_TPL, FREQ (+
 
 ### Community 17 - "08-modules.js"
 Cohesion: 0.07
-Nodes (50): auditWan(), b64e(), canInv(), csv(), ECARDS, exportCsv(), exportJson(), exportPol() (+42 more)
+Nodes (51): auditWan(), b64e(), canInv(), csv(), ECARDS, exportCsv(), exportJson(), exportPol() (+43 more)
 
 ### Community 18 - "07-import.js"
 Cohesion: 0.18
@@ -156,7 +156,7 @@ Nodes (3): famHead(), famMembers(), liveC()
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `active()` connect `04-client.js` to `03-views.js`, `06-report.js`, `01-core.js`, `08-modules.js`, `pd`, `num`, `sheetHtml`?**
-  _High betweenness centrality (0.307) - this node is a cross-community bridge._
+  _High betweenness centrality (0.308) - this node is a cross-community bridge._
 - **Are the 22 inferred relationships involving `active()` (e.g. with `annualSum()` and `cov()`) actually correct?**
   _`active()` has 22 INFERRED edges - model-reasoned connections that need verification._
 - **Should `with` be split into smaller, more focused modules?**
