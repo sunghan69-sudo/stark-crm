@@ -226,7 +226,8 @@ exports.assistantWebhook = onRequest({ region: REGION, secrets: [LINE_CHANNEL_SE
       const member = await ensureMember(uid);
       if (ev.type === 'message' && ev.message.type === 'text') {
         const t = ev.message.text.trim();
-        const m = t.match(/^開通\s+(\S+)$/);
+        // 「開通 碼」或還沒開通的人直接打碼都可以
+        const m = t.match(/^開通\s*(\S+)$/) || (!member && /^[A-Za-z0-9_\-]{4,40}$/.test(t) ? [t, t] : null);
         if (m) {
           const u = (await userRef(uid).get()).data() || {};
           if (u.lockedUntil && u.lockedUntil > Date.now()) { await reply(ev.replyToken, F.textMsg('輸入錯誤太多次，請 15 分鐘後再試。')); continue; }
@@ -244,7 +245,7 @@ exports.assistantWebhook = onRequest({ region: REGION, secrets: [LINE_CHANNEL_SE
           }
           continue;
         }
-        if (!member) { await reply(ev.replyToken, F.textMsg('請先輸入開通碼：開通 你的開通碼')); continue; }
+        if (!member) { await reply(ev.replyToken, F.textMsg('請先輸入開通碼（直接打開通碼就可以）')); continue; }
         await reply(ev.replyToken, await handleText(uid, t));
       } else if (ev.type === 'postback' && member) {
         await reply(ev.replyToken, await handlePostback(uid, ev.postback.data || ''));
