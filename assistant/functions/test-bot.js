@@ -33,7 +33,7 @@ function colRef(path, filters = []) {
     count() { return { get: async () => ({ data: () => ({ count: docs().length }) }) }; },
   };
 }
-const fakeDb = { collection: (n) => colRef(n), batch: () => ({ set: (r, v) => r.set(v), commit: async () => {} }) };
+const fakeDb = { runTransaction: async (fn) => fn({ get: (r) => r.get(), set: (r, v, o) => r.set(v, o), delete: (r) => r.delete() }), collection: (n) => colRef(n), batch: () => ({ set: (r, v) => r.set(v), commit: async () => {} }) };
 const fsFn = () => fakeDb;
 fsFn.FieldValue = { serverTimestamp: () => 'TS', delete: () => DEL };
 admin.initializeApp = () => {}; Object.defineProperty(admin, 'firestore', { value: fsFn });
@@ -90,6 +90,13 @@ const altOf = (m) => m.altText || m.text;
     const V = 'Uother00000000000000000000000002';
     assert.match(altOf(await T.handleText(V, '車險名冊')), /0 筆/);
     assert.match(altOf(await T.handleText(V, '待辦')), /0 件/);
+  });
+  await ok('拍照辨識：確認建檔、取消、重按', async () => {
+    await docRef(`assistant/${U}/pending/pendingAAAAAA01`).set({ name: '小黃', plate: 'ABC-1234', type: '強制險', due: '2027-01-24', at: Date.now() });
+    assert.match(altOf(await T.handlePostback(U, 'act=okCar&id=pendingAAAAAA01')), /車險建檔完成：小黃/);
+    assert.match(altOf(await T.handlePostback(U, 'act=okCar&id=pendingAAAAAA01')), /處理過/);
+    await docRef(`assistant/${U}/pending/pendingAAAAAA02`).set({ name: '小綠', plate: 'X', type: null, due: null, at: Date.now() });
+    assert.match(altOf(await T.handlePostback(U, 'act=okCar&id=pendingAAAAAA02')), /不完整/);
   });
   console.log(`\n全部 ${n} 項通過`);
 })().catch((e) => { console.error('✗', e); process.exit(1); });

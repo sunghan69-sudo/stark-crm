@@ -11,6 +11,7 @@ const admin = require('firebase-admin');
 const P = require('./parse');
 const F = require('./flex');
 const S = require('./sources');
+const V = require('./vision');
 
 admin.initializeApp();
 const db = admin.firestore();
@@ -200,6 +201,23 @@ async function handlePostback(uid, data) {
   const q = new URLSearchParams(data);
   const id = q.get('id'); const act = q.get('act');
   if (!id || !/^[A-Za-z0-9]{10,40}$/.test(id)) return F.textMsg('這個按鈕已失效');
+  if (act === 'okCar' || act === 'noCar') {
+    const pref = col(uid, 'pending').doc(id);
+    // 用交易讀取並刪除，連按兩下也只會建一筆
+    const p = await db.runTransaction(async (tx) => {
+      const ps = await tx.get(pref);
+      if (!ps.exists) return null;
+      tx.delete(pref);
+      return ps.data();
+    });
+    if (!p) return F.textMsg('這張辨識結果已經處理過或過期了');
+    if (act === 'noCar') return F.textMsg('好，已取消');
+    if (Date.now() - (p.at || 0) > PENDING_TTL) return F.textMsg('這張辨識結果已過期，請重新傳照片');
+    if (!p.type || !p.due || !p.name || !p.plate) return F.textMsg('資料不完整，請用文字補建');
+    const car = { name: p.name, type: p.type, plate: p.plate, due: p.due };
+    const cid = await addItem(uid, 'cars', { ...car, done: false, source: 'photo' });
+    return F.carSaved(car, cid);
+  }
   const map = { delCar: ['cars', 'del'], doneCar: ['cars', 'done'], delBday: ['birthdays', 'del'], delTodo: ['todos', 'del'], doneTodo: ['todos', 'done'] };
   const hit = map[act]; if (!hit) return F.textMsg('這個按鈕已失效');
   const ref = col(uid, hit[0]).doc(id);
@@ -210,8 +228,49 @@ async function handlePostback(uid, data) {
   return F.textMsg('已標記完成');
 }
 
+// ---------- 拍照辨識 ----------
+const MAX_PHOTO = 10 * 1024 * 1024;
+const PENDING_TTL = 24 * 3600e3;
+async function handleImage(uid, messageId) {
+  // 每人每天最多 50 張（用交易計數，連傳多張也不會超過）
+  const today = P.todayStr();
+  const uref = userRef(uid);
+  const allowed = await db.runTransaction(async (tx) => {
+    const u = (await tx.get(uref)).data() || {};
+    const used = u.photoDay === today ? (u.photoCount || 0) : 0;
+    if (used >= 50) return false;
+    tx.set(uref, { photoDay: today, photoCount: used + 1 }, { merge: true });
+    return true;
+  });
+  if (!allowed) return F.textMsg('今天辨識的照片已達 50 張上限，明天再試');
+  const res = await fetch(`https://api-data.line.me/v2/bot/message/${encodeURIComponent(messageId)}/content`, { headers: { Authorization: `Bearer ${LINE_ACCESS_TOKEN.value()}` }, signal: AbortSignal.timeout(10000) });
+  if (!res.ok) return F.textMsg('照片下載失敗，請再傳一次');
+  const mime = (res.headers.get('content-type') || '').split(';')[0];
+  if (!/^image\/(jpeg|png|webp|heic|heif)$/.test(mime)) return F.textMsg('請傳照片（JPG 或 PNG）');
+  if (+res.headers.get('content-length') > MAX_PHOTO) return F.textMsg('照片太大了，請傳 10MB 以下的照片');
+  // 邊下載邊算大小，超過就停（照片只在記憶體裡辨識，不存檔）
+  const chunks = []; let size = 0;
+  const reader = res.body.getReader();
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.length;
+    if (size > MAX_PHOTO) { await reader.cancel(); return F.textMsg('照片太大了，請傳 10MB 以下的照片'); }
+    chunks.push(value);
+  }
+  const buf = Buffer.concat(chunks.map((c) => Buffer.from(c)));
+  let c;
+  try { c = await V.readCarPhoto(buf, mime); } catch (e) { logger.warn('vision failed', e.message); return F.textMsg('照片辨識失敗，請拍清楚一點再傳一次，或直接用文字建檔'); }
+  if (!c.name && !c.plate && !c.due) return F.textMsg('這張照片看不出車險資料，請拍保單、強制險證或續保通知');
+  // 清掉超過 24 小時沒處理的辨識結果（不讓姓名車牌一直留著）
+  const old = await col(uid, 'pending').where('at', '<', Date.now() - PENDING_TTL).limit(50).get();
+  await Promise.all(old.docs.map((d) => d.ref.delete()));
+  const pref = await col(uid, 'pending').add({ name: c.name, plate: c.plate, type: c.type || null, due: c.due || null, at: Date.now() });
+  return F.carRecognized(c, pref.id);
+}
+
 // ---------- Webhook ----------
-exports.assistantWebhook = onRequest({ region: REGION, secrets: [LINE_CHANNEL_SECRET, LINE_ACCESS_TOKEN, INVITE_CODE], maxInstances: 5 }, async (req, res) => {
+exports.assistantWebhook = onRequest({ region: REGION, secrets: [LINE_CHANNEL_SECRET, LINE_ACCESS_TOKEN, INVITE_CODE], maxInstances: 5, timeoutSeconds: 60, memory: '512MiB' }, async (req, res) => {
   if (req.method !== 'POST' || !verifySignature(req.rawBody, req.get('x-line-signature'))) { res.status(403).send('forbidden'); return; }
   // Cloud Functions v2 送出回應後會限制 CPU，所以先處理完所有事件再回 200
   const events = (req.body && req.body.events) || [];
@@ -247,6 +306,8 @@ exports.assistantWebhook = onRequest({ region: REGION, secrets: [LINE_CHANNEL_SE
         }
         if (!member) { await reply(ev.replyToken, F.textMsg('請先輸入開通碼（直接打開通碼就可以）')); continue; }
         await reply(ev.replyToken, await handleText(uid, t));
+      } else if (ev.type === 'message' && ev.message.type === 'image' && member) {
+        await reply(ev.replyToken, await handleImage(uid, ev.message.id));
       } else if (ev.type === 'postback' && member) {
         await reply(ev.replyToken, await handlePostback(uid, ev.postback.data || ''));
       }
@@ -414,4 +475,4 @@ exports.assistantApi = onRequest({ region: REGION, maxInstances: 5 }, async (req
 });
 
 // 本機測試用（部署時不會匯出）
-if (process.env.STARK_TEST) module.exports.__test = { handleText, handlePostback, carsInMonth, carsWithLeft, bdaysWithLeft, verifySignature };
+if (process.env.STARK_TEST) module.exports.__test = { handleText, handlePostback, handleImage, carsInMonth, carsWithLeft, bdaysWithLeft, verifySignature };

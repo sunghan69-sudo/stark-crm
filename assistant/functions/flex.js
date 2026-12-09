@@ -114,6 +114,22 @@ function newsCard(items, dateLabel) {
   return flex(`${dateLabel} 早報`, bubble(header('每日早報', `${dateLabel}・點標題看全文`, '#3B6FB6'), body));
 }
 
+// 拍照辨識結果
+function carRecognized(c, pid) {
+  const body = [row('姓名', c.name), row('險種', c.type), row('到期日', c.due), row('車牌', c.plate)];
+  if (c.kind) body.push(txt(`辨識來源：${c.kind}`, { size: 'xs', color: GREY, margin: 'md' }));
+  const footer = [];
+  if (c.missing.length) {
+    body.push(txt(`看不清楚：${c.missing.join('、')}`, { size: 'sm', color: '#C4463C', margin: 'md', weight: 'bold' }));
+    body.push(txt('請直接打一句補上，例如：', { size: 'xs', color: GREY, margin: 'sm' }));
+    body.push(txt(`車險 ${c.type || '強制任意'} ${c.name || '姓名'} ${c.plate || '車牌'} ${c.due ? c.due.slice(5).replace('-', '/') : '到期日'}`, { size: 'sm', color: INK, margin: 'sm' }));
+  } else {
+    footer.push(btn('確認建檔', `act=okCar&id=${pid}`, 'primary', TEAL));
+  }
+  footer.push(btn('取消', `act=noCar&id=${pid}`));
+  return flex('拍照辨識結果', bubble(header('拍照辨識結果', '請核對後再建檔', '#1E6FBF'), body, footer));
+}
+
 function textMsg(t) { return { type: 'text', text: t.slice(0, 4900) }; }
 
 const HELP = [
@@ -124,9 +140,10 @@ const HELP = [
   '生日 小美 3/15',
   '待辦 明天 10點 送件資料',
   '匯率提醒 美元 32 以下',
+  '也可以直接傳保單或強制險證的照片，自動辨識',
   '',
   '直接打：本月車險、下個月車險、本月生日、待辦、匯率、早報',
   '也可以用下方選單。',
 ].join('\n');
 
-module.exports = { carSaved, birthdaySaved, todoSaved, carList, birthdayList, todoList, fxCard, newsCard, textMsg, HELP };
+module.exports = { carRecognized, carSaved, birthdaySaved, todoSaved, carList, birthdayList, todoList, fxCard, newsCard, textMsg, HELP };

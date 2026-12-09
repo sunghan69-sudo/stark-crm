@@ -56,4 +56,18 @@ ok('卡片大小在 LINE 上限內', () => {
   const m = F.carList('車險名冊', cars, 'https://liff.line.me/x', { withDone: true });
   assert.ok(JSON.stringify(m).length < 30000);
 });
+const V = require('./vision');
+ok('拍照辨識：整理結果', () => {
+  const r = V.normalize({ name: '小黃', plate: 'abc 1234', types: ['強制', '任意'], due: '2027-1-24', kind: '強制險證' });
+  assert.deepStrictEqual([r.name, r.plate, r.type, r.due, r.missing.length], ['小黃', 'ABC1234', '強制險＋任意險', '2027-01-24', 0]);
+  const r2 = V.normalize({ name: '', plate: 'ABC-1234', types: [], due: '', kind: '行照' });
+  assert.deepStrictEqual(r2.missing, ['姓名', '險種', '到期日']);
+});
+ok('拍照辨識卡片', () => {
+  const m = F.carRecognized({ name: '小黃', plate: 'ABC-1234', type: '強制險', due: '2027-01-24', kind: '保單', missing: [] }, 'abcdefghij12');
+  assert.match(JSON.stringify(m), /okCar/);
+  const m2 = F.carRecognized({ name: '', plate: 'ABC-1234', type: null, due: '', kind: '行照', missing: ['姓名', '險種', '到期日'] }, 'abcdefghij12');
+  assert.doesNotMatch(JSON.stringify(m2), /okCar/);
+});
+ok('拍照辨識：擋身分證字號', () => { const r = V.normalize({ name: '小黃 A123456789', plate: 'ABC-1234', types: ['強制'], due: '2027-01-24', kind: '' }); assert.strictEqual(r.name, '小黃'); });
 console.log(`\n全部 ${n} 項通過`);
