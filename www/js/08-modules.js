@@ -65,10 +65,23 @@ function invN(n,usd){if(n==null||n===""||isNaN(+n))return"—";return (+n).toLoc
 function invU(n){return n==null||isNaN(+n)?"—":(+n).toLocaleString("en-US",{minimumFractionDigits:4,maximumFractionDigits:4})}
 function invP(v){if(v==null||isNaN(+v))return"—";const x=+v*100;return `<span class="${x>0?"mup":x<0?"mdn":""}">${x>0?"+":""}${x.toFixed(2)}%</span>`}
 /* 報表的姓名、ID 是遮罩過的（例：王*明／A123****45），用身分證前 4 碼＋後 2 碼比對 CRM 客戶，比不到再用姓名頭尾字 */
-function invMatch(cu){const m=String(cu.id||"").toUpperCase().match(/^([A-Z]\d{3})\*+(\d{2})$/);
+function invMatch(cu){const m=String(cu.id||"").toUpperCase().match(/^([A-Z]\d{1,3})\*+(\d{2,4})$/);
   let hit=m?S.clients.filter(c=>{const id=String(c.idNo||"").toUpperCase().replace(/\s/g,"");return id.length===10&&id.startsWith(m[1])&&id.endsWith(m[2])}):[];
   if(!hit.length){const nm=String(cu.name||"");if(nm.length>=2){const byNm=S.clients.filter(c=>{const n=String(c.name||"").trim();return n.length===nm.length&&n[0]===nm[0]&&n[n.length-1]===nm[nm.length-1]});if(byNm.length===1)hit=byNm}}
   const ex=S.invExclude||[];return hit.filter(c=>!ex.includes(String(cu.id)+"|"+c.id))}
+/* 多家公司（安聯＋凱基…）：每張保單帶 co；舊資料沒有 co 的用報表的 company */
+function invCo(p,R){return String(p.co||(R&&R.company)||"")}
+function invCoTag(p,R){const c=invCo(p,R);return c?`<span class="tag" style="background:#eef3fb;color:#16324F">${esc(c.replace(/人壽$/,""))}</span>`:""}
+/* 匯入時依公司合併：新檔只取代同一家公司的資料，其他公司的保單保留 */
+function invMerge(old,j){const co=String(j.company||"");(j.customers||[]).forEach(cu=>(cu.policies||[]).forEach(p=>{p.co=p.co||co}));
+  if(!old||!Array.isArray(old.customers)||!co)return Object.assign(j,{cos:{[co]:{date:j.date||"",source:j.source||"",n:(j.customers||[]).length}}});
+  const oco=String(old.company||"");const cos=Object.assign({},old.cos||(oco&&!String(oco).includes("、")?{[oco]:{date:old.date||"",source:old.source||"",n:(old.customers||[]).length}}:{}));
+  const keep=[];(old.customers||[]).forEach(cu=>{const ps=(cu.policies||[]).map(p=>Object.assign({},p,{co:p.co||oco})).filter(p=>p.co!==co);if(ps.length)keep.push(Object.assign({},cu,{policies:ps}))});
+  (j.customers||[]).forEach(cu=>{const ex=keep.find(k=>String(k.id)===String(cu.id)&&String(k.name)===String(cu.name));if(ex)ex.policies=ex.policies.concat(cu.policies||[]);else keep.push(cu)});
+  cos[co]={date:j.date||"",source:j.source||"",n:(j.customers||[]).length};const names=Object.keys(cos);
+  const dates=names.map(k=>cos[k].date).filter(Boolean).sort();
+  return Object.assign({},old,j,{customers:keep,cos,company:names.join("、"),source:names.map(k=>cos[k].source).filter(Boolean).join("、"),date:dates[dates.length-1]||j.date||"",
+    names:Object.assign({},old.names||{},j.names||{}),months:[...new Set([...(old.months||[]),...(j.months||[])])].sort()})}
 function invPolicy(p,R){const usd=p.ccy==="美金";const nm=c=>(R.names&&R.names[c])||c;const months=R.months||[];
   const prem=p.prem||[],funds=p.funds||[],dist=p.dist||[];
   const invTot=prem.reduce((s,x)=>s+(+x.amt||0),0);const valTot=funds.reduce((s,x)=>s+(+x.val||0),0),costTot=funds.reduce((s,x)=>s+(+x.cost||0),0);
@@ -77,7 +90,7 @@ function invPolicy(p,R){const usd=p.ccy==="美金";const nm=c=>(R.names&&R.names
   const pend=dist.filter(d=>d.st==="處理中");const real=dist.filter(d=>d.st!=="不處理");
   const mTot=months.map(m=>codes.reduce((s,c)=>s+cellAmt(c,m),0));const allTot=mTot.reduce((a,b)=>a+b,0);
   return `<div class="card" style="margin:10px 0;box-shadow:none;border:1px solid var(--line)">
-  <div class="row" style="flex-wrap:wrap;gap:8px;align-items:baseline"><b class="mono">${esc(p.no)}</b><span>${esc(p.product)}</span><span class="tag">${esc(p.ccy)}</span><span class="sub">被保險人 ${esc(p.insured)}｜生效日 ${esc(p.eff)}</span></div>
+  <div class="row" style="flex-wrap:wrap;gap:8px;align-items:baseline"><b class="mono">${esc(p.no)}</b>${invCoTag(p,R)}<span>${esc(p.product)}</span><span class="tag">${esc(p.ccy)}</span><span class="sub">被保險人 ${esc(p.insured)}｜生效日 ${esc(p.eff)}</span></div>
   <div class="row" style="flex-wrap:wrap;gap:18px;margin:10px 0 4px">
     <div><div class="sub">投入金額</div><b style="font-size:18px">${invN(invTot,usd)}</b></div>
     <div><div class="sub">持有成本</div><b style="font-size:18px">${funds.length?invN(costTot,usd):"—"}</b></div>
@@ -120,7 +133,7 @@ function invReportHtml(groups,date){const mm=m=>{const p=String(m).split("/");re
     return h+`</div>`}).join("")}<div class="ft">依保險公司提供的 ${esc(date||"")} 資料整理；客戶收到的分享頁內容與此相同。</div></div>`}
 function vInv(){if(!canInv())return vDash();const R=S.invReport;
   const imp=`<label class="btn a" style="cursor:pointer">📥 匯入報表資料<input type="file" id="invFile" accept=".json,application/json" style="display:none"></label>`;
-  const head=`<div class="top"><div><h1>投資型客戶報表</h1><div class="sub">${R?`${esc(R.company||"")}・資料來源 ${esc(R.source||"")}・資料日期 ${esc(R.date||"")}・${(R.customers||[]).length} 位客戶`:"客戶投資標的、投入金額與每月配息"}</div></div><div class="row" style="gap:8px">${imp}${R?`<button class="btn ghost" data-act="invClear">${invClearArm>Date.now()?"再按一次確認清除":"清除資料"}</button>`:""}</div></div>
+  const head=`<div class="top"><div><h1>投資型客戶報表</h1><div class="sub">${R?(R.cos&&Object.keys(R.cos).length>1?Object.entries(R.cos).map(([k,v])=>`${esc(k)} ${esc(v.date||"")}（${v.n||0} 位）`).join("・")+`・共 ${(R.customers||[]).length} 位客戶`:`${esc(R.company||"")}・資料來源 ${esc(R.source||"")}・資料日期 ${esc(R.date||"")}・${(R.customers||[]).length} 位客戶`):"客戶投資標的、投入金額與每月配息"}</div></div><div class="row" style="gap:8px">${imp}${R?`<button class="btn ghost" data-act="invClear">${invClearArm>Date.now()?"再按一次確認清除":"清除資料"}</button>`:""}</div></div>
   <div class="banner" style="background:#fff7ec;border-color:#f3d6ad;color:#8a5a14">🔒 僅管理員帳號可見。客戶資料只存在你自己的雲端帳號，不會出現在其他使用者的系統或公開的程式碼裡。</div>`;
   if(!R)return head+`<div class="card empty"><b>還沒有報表資料</b>按右上角「匯入報表資料」，選擇 Claude 產生的「投資型客戶報表資料_日期.json」。</div>`;
   const q=invQ.trim();const list=(R.customers||[]).filter(cu=>!q||(cu.name||"").includes(q)||(cu.id||"").includes(q.toUpperCase())||(cu.policies||[]).some(p=>(p.no||"").includes(q.toUpperCase())));
@@ -129,18 +142,19 @@ function vInv(){if(!canInv())return vDash();const R=S.invReport;
     const rows=Object.entries(by);if(!rows.length)return `<div class="sub">尚無投入資料</div>`;
     const tr=(lab,k,v,b)=>{const u=k==="美金";const pl=v.val+v.dist-v.inv;const cls=pl>0?"mup":pl<0?"mdn":"";const w=b?"font-weight:700":"";return `<tr style="${w}"><td>${lab}</td><td class="r">${invN(v.inv,u)}</td><td class="r">${invN(v.val,u)}</td><td class="r dist">${invN(v.dist,u)}</td><td class="r ${cls}">${pl>0?"+":""}${invN(pl,u)}</td></tr>`};
     const multi=ps.length>1;
-    const body=multi?ps.map(p=>tr(`<div style="font-size:13px;line-height:1.3">${esc(p.product||"")}</div><div class="sub mono" style="font-size:12px">${esc(p.no||"")} <span class="tag">${esc(p.ccy)}</span></div>`,p.ccy,calc(p),false)).join("")+rows.map(([k,v])=>tr(`合計 <span class="tag">${esc(k)}</span>`,k,v,true)).join("")
+    const body=multi?ps.map(p=>tr(`<div style="font-size:13px;line-height:1.3">${invCoTag(p,R)} ${esc(p.product||"")}</div><div class="sub mono" style="font-size:12px">${esc(p.no||"")} <span class="tag">${esc(p.ccy)}</span></div>`,p.ccy,calc(p),false)).join("")+rows.map(([k,v])=>tr(`合計 <span class="tag">${esc(k)}</span>`,k,v,true)).join("")
       :rows.map(([k,v])=>tr(`<span class="tag">${esc(k)}</span>`,k,v,false)).join("");
     return `<table class="invsum"><thead><tr><th>${multi?"保單":"幣別"}</th><th class="r">投入</th><th class="r">目前價值</th><th class="r">已領配息</th><th class="r">損益(含息)</th></tr></thead><tbody>${body}</tbody></table>`};
   return head+`<div class="card"><input class="inp" id="invQ" placeholder="搜尋客戶姓名、ID 或保單號碼" value="${esc(invQ)}"></div>
-  ${list.map(cu=>{const mt=invMatch(cu);return `<details class="card" style="padding:0"><summary style="cursor:pointer;padding:14px 16px;list-style:none"><div class="row" style="justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px"><div style="display:flex;align-items:center;flex-wrap:wrap;gap:6px"><b style="font-size:18px">${esc(cu.name)}</b> <span class="sub mono" style="font-size:13px">${esc(cu.id)}</span> <span class="tag">${(cu.policies||[]).length} 張保單</span>${mt.length?mt.map(c=>`<span class="tag g" style="display:inline-flex;align-items:center;gap:5px">CRM：${esc(c.name)}<span data-act="invExcl" data-cu="${esc(cu.id)}" data-cid="${esc(c.id)}" title="移除這個對應" style="cursor:pointer;font-weight:bold;opacity:.55;padding:0 2px">✕</span></span>`).join(""):`<span class="tag">CRM 未對應</span>`}</div><span class="sub" style="font-size:12px;white-space:nowrap">明細 ▾</span></div><div style="margin-top:10px;overflow-x:auto">${sumRow(cu)}</div></summary>
+  ${list.map(cu=>{const mt=invMatch(cu);return `<details class="card" style="padding:0"><summary style="cursor:pointer;padding:14px 16px;list-style:none"><div class="row" style="justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px"><div style="display:flex;align-items:center;flex-wrap:wrap;gap:6px"><b style="font-size:18px">${esc(cu.name)}</b> <span class="sub mono" style="font-size:13px">${esc(cu.id)}</span> <span class="tag">${(cu.policies||[]).length} 張保單</span>${[...new Set((cu.policies||[]).map(p=>invCo(p,R)).filter(Boolean))].map(c=>`<span class="tag" style="background:#eef3fb;color:#16324F">${esc(c)}</span>`).join("")}${mt.length?mt.map(c=>`<span class="tag g" style="display:inline-flex;align-items:center;gap:5px">CRM：${esc(c.name)}<span data-act="invExcl" data-cu="${esc(cu.id)}" data-cid="${esc(c.id)}" title="移除這個對應" style="cursor:pointer;font-weight:bold;opacity:.55;padding:0 2px">✕</span></span>`).join(""):`<span class="tag">CRM 未對應</span>`}</div><span class="sub" style="font-size:12px;white-space:nowrap">明細 ▾</span></div><div style="margin-top:10px;overflow-x:auto">${sumRow(cu)}</div></summary>
   <div style="padding:0 16px 14px">${mt.length?`<div class="row" style="gap:8px;margin-bottom:6px;align-items:center">${mt.map(c=>`<button class="btn sm ghost" data-act="openClient" data-id="${c.id}" data-tab="pol">開啟 ${esc(c.name)} 客戶資料 ›</button>`).join("")}${(S.invExclude||[]).some(k=>k.startsWith(String(cu.id)+"|"))?`<button class="btn sm ghost" data-act="invIncl" data-cu="${esc(cu.id)}" style="color:#0f7c8a">↩ 還原已移除的對應</button>`:""}</div>`:`${(S.invExclude||[]).some(k=>k.startsWith(String(cu.id)+"|"))?`<div class="row" style="margin-bottom:6px"><button class="btn sm ghost" data-act="invIncl" data-cu="${esc(cu.id)}" style="color:#0f7c8a">↩ 還原已移除的對應</button></div>`:""}`}
   <div class="row" style="margin:4px 0 8px"><button class="btn sm" data-act="invShare" data-cu="${esc(cu.id)}">📤 分享投資帳戶報告給客戶</button></div>${invReportHtml(invSnapCustomer(cu,R),R.date)}<details class="ivfull"><summary>完整保單明細（內部參考，不會分享給客戶）▾</summary>${(cu.policies||[]).map(p=>invPolicy(p,R)).join("")}</details></div></details>`}).join("")||`<div class="card empty"><b>找不到符合的客戶</b></div>`}
-  <div class="hint">投入金額＝新契約投入＋續期保費實際進入投資帳戶的淨額（已扣保費費用）。原本單位數＝安聯「申購單位數餘額」；目前單位數含配息再投入。每月配息依配息基準日月份歸屬，含現金給付與再投入。CRM 對應用身分證前 4 碼＋後 2 碼比對。</div>`}
+  <div class="hint">投入金額＝新契約投入＋續期保費實際進入投資帳戶的淨額（已扣保費費用）。原本單位數＝安聯「申購單位數餘額」（凱基：目前持有單位數扣除配息累積單位）；目前單位數含配息再投入。每月配息依配息基準日月份歸屬，含現金給付與再投入。CRM 對應用身分證前 4 碼＋後 2 碼比對。</div>`}
 async function invImport(file){try{const j=JSON.parse(await file.text());if(!j||j.kind!=="stark-invreport"||!Array.isArray(j.customers))throw new Error("不是投資型客戶報表資料檔");
-  j.type="invreport";j.importedAt=new Date().toISOString();S.invReport=j;await writeDoc("invReport",clone(j));
+  const keepCos=S.invReport?Object.keys(S.invReport.cos||{[S.invReport.company||""]:1}).filter(k=>k&&k!==j.company):[];
+  const M=invMerge(S.invReport?clone(S.invReport):null,j);M.type="invreport";M.kind="stark-invreport";M.importedAt=new Date().toISOString();S.invReport=M;await writeDoc("invReport",clone(M));
   let tagged=0;const seen=new Set();for(const cu of j.customers){for(const c of invMatch(cu)){if(seen.has(c.id))continue;seen.add(c.id);if(!(c.tags||[]).includes("投資型客戶")){c.tags=[...(c.tags||[]),"投資型客戶"];await saveClient(clone(c));tagged++;}}}
-  toast(`已匯入 ${j.customers.length} 位客戶（資料日期 ${j.date||""}）；標記投資型客戶 ${tagged} 位`);render()}catch(err){toast("匯入失敗："+(err.message||err))}}
+  toast(`已匯入 ${j.company||""} ${j.customers.length} 位客戶（資料日期 ${j.date||""}）${keepCos.length?"；保留 "+keepCos.join("、")+" 資料":""}；標記投資型客戶 ${tagged} 位`);render()}catch(err){toast("匯入失敗："+(err.message||err))}}
 async function polImport(file){try{
   const j=JSON.parse(await file.text());
   if(!j||j.kind!=="stark-policyimport"||!Array.isArray(j.policies))throw new Error("不是永旭保單匯入檔");
@@ -359,7 +373,7 @@ function invSnapGroups(pols,R){const nm=c=>(R.names&&R.names[c])||c;const by={};
 function invSnapCustomer(cu,R){const ps=cu.policies||[];if(ps.length<2)return invSnapGroups(ps,R);
   const live=ps.map(p=>({p,g:invSnapGroups([p],R)})).filter(x=>x.g.length);if(live.length<2)return invSnapGroups(ps,R);
   const tot=invSnapGroups(ps,R).map(g=>{const n=live.filter(x=>(x.p.ccy||"新臺幣")===g.ccy).length;return Object.assign({},g,{total:true,title:"全部保單合計（"+g.ccy+"）",sub:n+" 張保單加總",funds:[],recent:[]})});
-  const per=[];live.forEach(x=>x.g.forEach(g=>per.push(Object.assign(g,{title:String(x.p.product||"投資型保單"),sub:invPolTag(x.p)+"・"+g.ccy+(x.p.eff?"・生效日 "+x.p.eff:"")}))));
+  const per=[];live.forEach(x=>x.g.forEach(g=>per.push(Object.assign(g,{title:String(x.p.product||"投資型保單"),sub:(invCo(x.p,R)?invCo(x.p,R)+"・":"")+invPolTag(x.p)+"・"+g.ccy+(x.p.eff?"・生效日 "+x.p.eff:"")}))));
   return tot.concat(per)}
 async function openInvShareDialog(cu){if(S.mode!=="cloud"){toast("分享功能需要雲端模式");return}const R=S.invReport;if(!R)return;
   const mt=invMatch(cu);const dispName=mt.length===1?mt[0].name:String(cu.name||"");
