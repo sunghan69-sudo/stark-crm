@@ -1,4 +1,4 @@
-# Graph Report - stark-crm  (2026-12-09)
+# Graph Report - stark-crm  (2026-12-13)
 
 ## Corpus Check
 - 28 files · ~16,867 words
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `6a5c9e5b`
+- Built from commit: `ffac6d1d`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
