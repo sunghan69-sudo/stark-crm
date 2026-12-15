@@ -444,7 +444,7 @@ function openCar(id){const c0=(S.cars||[]).find(x=>x.id===id);const c=c0?clone(c
    <div class="mf">${c0?`<button class="btn ghost" data-del style="margin-right:auto;color:#a8342b">刪除</button>`:""}<button class="btn" data-x>取消</button><button class="btn p" data-ok>儲存</button></div></div></div>`;
   document.getElementById("modalRoot").appendChild(box);
   box.querySelectorAll("[data-x]").forEach(b=>b.onclick=()=>box.remove());
-  const del=box.querySelector("[data-del]");if(del)del.onclick=async()=>{if(del.dataset.arm!=="1"){del.dataset.arm="1";del.textContent="再按一次確認刪除";return}S.cars=(S.cars||[]).filter(x=>x.id!==c.id);box.remove();render();await writeDoc(c.id,null);toast("已刪除")};
+  const del=box.querySelector("[data-del]");if(del)del.onclick=async()=>{if(del.dataset.arm!=="1"){del.dataset.arm="1";del.textContent="再按一次確認刪除";setTimeout(()=>{del.dataset.arm="";del.textContent="刪除"},3000);return}S.cars=(S.cars||[]).filter(x=>x.id!==c.id);box.remove();render();await writeDoc(c.id,null);toast("已刪除")};
   box.querySelector("[data-ok]").onclick=async()=>{box.querySelectorAll("[data-f]").forEach(el=>{const k=el.dataset.f;let v=el.value.trim();
       if(k==="items"){c.items=v.split(/\n+/).map(s=>s.trim()).filter(Boolean).map(s=>{const i=s.lastIndexOf("=");return i>0?{n:s.slice(0,i).trim(),p:Math.round(+s.slice(i+1).replace(/[^\d.]/g,""))||0}:{n:s,p:0}});return}
       if(k==="month"||k==="total"){c[k]=+String(v).replace(/[^\d]/g,"")||0;return}c[k]=v});
