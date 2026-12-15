@@ -6,8 +6,8 @@
 /* ========== 儲存層（Firebase 雲端同步 / 本機模式） ========== */
 const LS="stark-local-v1",CFG_KEY="stark-fb-config",MODE_KEY="stark-mode";
 let FB=null,unsub=null,punsub=null,migrating=false;
-function lsLoad(){try{const j=JSON.parse(localStorage.getItem(LS)||"null");if(j){S.clients=j.clients||[];S.products=j.products||[];S.profile=Object.assign(clone(DEF_PROFILE),j.profile||{});S.ignoredMissing=j.ignoredMissing||[];S.remindTerms=j.remindTerms||[];S.invReport=j.invReport||null;S.invExclude=j.invExclude||[]}}catch(e){}}
-function lsSave(){try{localStorage.setItem(LS,JSON.stringify({clients:S.clients,products:S.products,profile:S.profile,ignoredMissing:S.ignoredMissing||[],remindTerms:S.remindTerms||[],invReport:S.invReport||null,invExclude:S.invExclude||[]}))}catch(e){}}
+function lsLoad(){try{const j=JSON.parse(localStorage.getItem(LS)||"null");if(j){S.clients=j.clients||[];S.products=j.products||[];S.profile=Object.assign(clone(DEF_PROFILE),j.profile||{});S.ignoredMissing=j.ignoredMissing||[];S.remindTerms=j.remindTerms||[];S.invReport=j.invReport||null;S.invExclude=j.invExclude||[];S.cars=j.cars||[]}}catch(e){}}
+function lsSave(){try{localStorage.setItem(LS,JSON.stringify({clients:S.clients,products:S.products,profile:S.profile,ignoredMissing:S.ignoredMissing||[],remindTerms:S.remindTerms||[],invReport:S.invReport||null,invExclude:S.invExclude||[],cars:S.cars||[]}))}catch(e){}}
 function lsGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
 function lsSet(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}
 function col(){return FB.fs.collection("users").doc(S.uid).collection("items")}
@@ -142,8 +142,8 @@ async function initStore(){
     checkAccess(u,()=>{S.mode="cloud";S.loaded=false;setSync("同步中…");render();
     let timer=setTimeout(()=>setSync("⚠ 目前離線，顯示手機內的資料"),10000);
     unsub=col().onSnapshot({includeMetadataChanges:true},snap=>{
-      const cl=[],pr=[];let prof=null,ig=null,rt=null,tq=null,iv=null,ix=null,tl=null;
-      snap.docs.forEach(d=>{const v=d.data();if(!v)return;if(d.id==="profile")prof=v;else if(d.id==="ignoredMissing")ig=v;else if(d.id==="remindTerms")rt=v;else if(d.id==="termReqKeys")tq=v;else if(d.id==="invReport")iv=v;else if(d.id==="invExclude")ix=v;else if(d.id==="termLinks")tl=v;else if(v.type==="client")cl.push(Object.assign({},v,{id:d.id}));else if(v.type==="product")pr.push(Object.assign({},v,{id:d.id}))});
+      const cl=[],pr=[],cp=[];let prof=null,ig=null,rt=null,tq=null,iv=null,ix=null,tl=null;
+      snap.docs.forEach(d=>{const v=d.data();if(!v)return;if(d.id==="profile")prof=v;else if(d.id==="ignoredMissing")ig=v;else if(d.id==="remindTerms")rt=v;else if(d.id==="termReqKeys")tq=v;else if(d.id==="invReport")iv=v;else if(d.id==="invExclude")ix=v;else if(d.id==="termLinks")tl=v;else if(v.type==="client")cl.push(Object.assign({},v,{id:d.id}));else if(v.type==="product")pr.push(Object.assign({},v,{id:d.id}));else if(v.type==="carpolicy")cp.push(Object.assign({},v,{id:d.id}))});S.cars=cp;
       S.clients=cl;S.ownProducts=pr;S.ignoredMissing=(ig&&ig.keys)||[];S.remindTerms=(rt&&rt.keys)||[];S.termReqKeys=(tq&&tq.keys)||[];S.invReport=iv;S.invExclude=(ix&&ix.keys)||[];S.termLinks=(tl&&tl.items)||{};mergeProducts();migrateProducts();setTimeout(migrateHolderRiders,1500);watchNeeds();S.profile=Object.assign(clone(DEF_PROFILE),prof||{});
       if(!snap.metadata.fromCache){clearTimeout(timer);setSync()}else if(!S.loaded)setSync("離線資料（連上網路後自動同步）");
       S.loaded=true;reportNeeds();if(!M)render();if(!S.tourChecked&&!snap.metadata.fromCache){S.tourChecked=true;maybeAutoTour(FB.auth.currentUser)}

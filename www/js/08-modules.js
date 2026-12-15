@@ -406,3 +406,48 @@ async function openInvShareDialog(cu){if(S.mode!=="cloud"){toast("分享功能�
       box.querySelector("#ivRev").onclick=async()=>{try{await FB.fs.collection("shares").doc(id).update({revoked:true});toast("已撤銷，客戶的連結立即失效");box.remove()}catch(e){toast("撤銷失敗："+(e.message||e))}};
     }catch(e){console.warn("invshare",e);go.disabled=false;go.textContent="產生分享連結與查看碼";toast("分享失敗："+(e.message||e))}};
 }
+
+/* ========== 車險專區：每個帳號自己的產險續保名冊（依續保月份排序，可編輯；遮罩的 * 原樣保留待補） ========== */
+const CAR_FIELDS=[["name","姓名／名稱"],["idNo","身分證／統編"],["birth","生日（民國）"],["phone","行動電話"],["addr","通訊地址"],["kind","險別"],["company","投保公司"],["plate","車牌"],["brand","廠牌型式"],["carType","車種"],["cc","排氣量"],["mfg","製造年月"],["issueDate","原始發照"],["engineNo","引擎／車身號碼"],["cPolicy","強制險保單號"],["vPolicy","任意險／其他保單號"],["start","保險期間起"],["end","保險期間迄"],["total","總保費"]];
+let CARM=0,CARQ="";
+function carMasked(c){return ["idNo","birth","phone","addr"].some(k=>String(c[k]||"").includes("*"))}
+function carRocToNum(s){const m=String(s||"").match(/(\d{2,3})\/(\d{1,2})\/(\d{1,2})/);return m?(+m[1]+1911)*10000+(+m[2])*100+(+m[3]):99999999}
+function carMonthOf(c){const m=+c.month;if(m>=1&&m<=12)return m;const x=String(c.end||c.start||"").match(/\/(\d{1,2})\//);return x?+x[1]:0}
+function carList(){const q=CARQ.trim().toLowerCase();return (S.cars||[]).filter(c=>(!CARM||carMonthOf(c)===CARM)&&(!q||[c.name,c.plate,c.phone,c.idNo,c.cPolicy,c.vPolicy,c.note].join(" ").toLowerCase().includes(q)))
+  .sort((a,b)=>carMonthOf(a)-carMonthOf(b)||carRocToNum(a.end)%10000-carRocToNum(b.end)%10000||String(a.name).localeCompare(String(b.name),"zh-Hant"))}
+function vCars(){const all=S.cars||[];const L=carList();const cnt={};all.forEach(c=>{const m=carMonthOf(c);cnt[m]=(cnt[m]||0)+1});
+  const sum=L.reduce((s,c)=>s+(+c.total||0),0),mk=L.filter(carMasked).length;
+  const chips=`<div class="chips"><button class="chip ${!CARM?"on":""}" data-act="carM" data-v="0">全部 ${all.length}</button>${Array.from({length:12},(_,i)=>i+1).map(m=>`<button class="chip ${CARM===m?"on":""}" data-act="carM" data-v="${m}">${m}月 ${cnt[m]||0}</button>`).join("")}</div>`;
+  let cur=-1,html="";
+  L.forEach(c=>{const m=carMonthOf(c);if(m!==cur){cur=m;html+=`<h3 style="margin:18px 0 8px">${m?m+" 月續保":"未分月"}</h3>`}
+    const k=c.kind||"車險";html+=`<div class="card" style="padding:12px 14px;margin-bottom:8px;cursor:pointer" data-act="carEdit" data-id="${esc(c.id)}">
+      <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><div><b style="font-size:16px">${esc(c.name||"（未填姓名）")}</b>　${c.plate?`<span class="tag">${esc(c.plate)}</span>`:""}<span class="tag ${k==="車險"?"":"o"}">${esc(k)}</span>${carMasked(c)?`<span class="tag y" title="有被遮罩（*）的欄位待補">含＊待補</span>`:""}${c.note&&/請確認/.test(c.note)?`<span class="tag r">請確認</span>`:""}</div>
+      <div><b>${(+c.total||0).toLocaleString()}</b> 元</div></div>
+      <div class="sub" style="margin-top:4px">${esc([c.brand,c.carType].filter(Boolean).join("・"))}${c.start||c.end?`　期間 ${esc(c.start||"")}～${esc(c.end||"")}`:""}</div>
+      <div class="sub">${esc([c.phone,c.idNo,c.birth].filter(Boolean).join("　"))}</div></div>`});
+  return `<div class="top"><div><h1>車險專區</h1><div class="sub">產險續保名冊，依續保月份排列；圖上被遮住的資料以「＊」保留，點卡片即可修正。</div></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn p" data-act="carNew">＋ 新增</button></div></div>
+    ${chips}<input class="inp" id="carQ" placeholder="搜尋姓名、車牌、電話、保單號…" value="${esc(CARQ)}" style="max-width:420px">
+    <div class="sub" style="margin:10px 0">共 ${L.length} 筆，保費合計 ${sum.toLocaleString()} 元${mk?`，其中 ${mk} 筆含＊待補`:""}</div>
+    ${L.length?html:`<div class="empty"><b>目前沒有資料</b>${all.length?"換個月份或搜尋條件看看":"按「＋ 新增」建立第一筆"}</div>`}`}
+function carItemsText(c){return (c.items||[]).map(i=>`${i.n}=${i.p}`).join("\n")}
+function openCar(id){const c0=(S.cars||[]).find(x=>x.id===id);const c=c0?clone(c0):{id:"car_"+uid(),type:"carpolicy",kind:"車險",company:"",month:CARM||new Date().getMonth()+1,items:[]};
+  const box=document.createElement("div");
+  const fld=([k,l])=>`<label style="display:block"><span class="sub">${l}</span><input class="inp" data-f="${k}" value="${esc(c[k]==null?"":c[k])}" ${String(c[k]||"").includes("*")?'style="border-color:#e0a43a;background:#fffaf0"':""}></label>`;
+  box.innerHTML=`<div class="mask"><div class="modal" style="max-width:760px"><div class="mh"><b>${c0?"編輯":"新增"}續保資料</b><button class="btn ghost x" data-x>✕</button></div>
+   <div class="mb" style="max-height:72vh;overflow:auto"><div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px">
+   <label style="display:block"><span class="sub">續保月份</span><select class="inp" data-f="month">${Array.from({length:12},(_,i)=>`<option value="${i+1}" ${+c.month===i+1?"selected":""}>${i+1} 月</option>`).join("")}</select></label>
+   ${CAR_FIELDS.map(fld).join("")}</div>
+   <label style="display:block;margin-top:10px"><span class="sub">險種與保費（一行一項：險種=保費）</span><textarea class="inp" rows="6" data-f="items">${esc(carItemsText(c))}</textarea></label>
+   <label style="display:block;margin-top:10px"><span class="sub">備註</span><textarea class="inp" rows="3" data-f="note">${esc(c.note||"")}</textarea></label>
+   ${c.src?`<div class="hint" style="margin-top:8px">資料來源：${esc(c.src)}</div>`:""}<div class="hint">橘色框表示原圖有遮罩（*），確認後直接改成正確資料即可。</div></div>
+   <div class="mf">${c0?`<button class="btn ghost" data-del style="margin-right:auto;color:#a8342b">刪除</button>`:""}<button class="btn" data-x>取消</button><button class="btn p" data-ok>儲存</button></div></div></div>`;
+  document.getElementById("modalRoot").appendChild(box);
+  box.querySelectorAll("[data-x]").forEach(b=>b.onclick=()=>box.remove());
+  const del=box.querySelector("[data-del]");if(del)del.onclick=async()=>{if(del.dataset.arm!=="1"){del.dataset.arm="1";del.textContent="再按一次確認刪除";return}S.cars=(S.cars||[]).filter(x=>x.id!==c.id);box.remove();render();await writeDoc(c.id,null);toast("已刪除")};
+  box.querySelector("[data-ok]").onclick=async()=>{box.querySelectorAll("[data-f]").forEach(el=>{const k=el.dataset.f;let v=el.value.trim();
+      if(k==="items"){c.items=v.split(/\n+/).map(s=>s.trim()).filter(Boolean).map(s=>{const i=s.lastIndexOf("=");return i>0?{n:s.slice(0,i).trim(),p:Math.round(+s.slice(i+1).replace(/[^\d.]/g,""))||0}:{n:s,p:0}});return}
+      if(k==="month"||k==="total"){c[k]=+String(v).replace(/[^\d]/g,"")||0;return}c[k]=v});
+    if(!c.total&&c.items.length)c.total=c.items.reduce((s,i)=>s+i.p,0);
+    c.type="carpolicy";c.updated=Date.now();const i=(S.cars||[]).findIndex(x=>x.id===c.id);S.cars=S.cars||[];if(i>=0)S.cars[i]=c;else S.cars.push(c);
+    box.remove();render();await writeDoc(c.id,clone(c));toast("已儲存")}}

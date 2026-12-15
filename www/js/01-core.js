@@ -10,6 +10,7 @@ const VIEWS=[
   {id:"claims",ic:"🧮",n:"怎麼賠",s:"理賠"},
   {id:"ecard",ic:"🪪",n:"名片",s:"名片"},
   {id:"marketing",ic:"📣",n:"行銷專區",s:"行銷"},
+  {id:"cars",ic:"🚗",n:"車險專區",s:"車險"},
   {id:"invrep",ic:"💹",n:"投資型報表",s:"投資型"},
   {id:"proposals",ic:"📑",n:"常用建議書",s:"建議書"},
   {id:"products",ic:"📚",n:"商品庫",s:"商品庫"},

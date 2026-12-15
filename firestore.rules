@@ -47,6 +47,10 @@ service cloud.firestore {
     match /users/{uid}/{document=**} {
       allow read, write: if signedIn(uid) && (isAdmin() || isMember(uid));
     }
+    // 車險專區：管理員可以替各帳號匯入／修正車險續保資料（只限 car_ 開頭的文件）
+    match /users/{uid}/items/{id} {
+      allow read, write: if isAdmin() && id.matches('car_.*');
+    }
 
     // 共用商品庫：已開通帳號都能讀，只有管理員能新增／修改
     match /products/{id} {

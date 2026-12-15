@@ -71,6 +71,9 @@ document.addEventListener("click",async e=>{
   if(el.tagName==="SELECT")return;
   switch(a){
     case "newClient":openClient(null);break;
+    case "carM":CARM=+el.dataset.v||0;render();break;
+    case "carEdit":openCar(el.dataset.id);break;
+    case "carNew":openCar(null);break;
     case "bulkPdf":openBulkPdf();break;
     case "polAudit":runPolicyAudit();break;
     case "tour":openTour(false);break;
@@ -231,6 +234,8 @@ document.addEventListener("change",e=>{if(e.target.id==="invFile"&&e.target.file
 document.addEventListener("click",e=>{document.querySelectorAll("details.pmore[open],details.rhide[open]").forEach(d=>{if(!d.contains(e.target)||e.target.closest(".pmi:not(label)"))d.removeAttribute("open")})},true);
 document.addEventListener("change",e=>{if(e.target.id==="polFile"&&e.target.files&&e.target.files[0]){polImport(e.target.files[0]);e.target.value=""}});
 document.addEventListener("input",e=>{if(e.target.id==="invQ"){invQ=e.target.value;debRender("invQ")}});
+document.addEventListener("input",e=>{if(e.target.id==="carQ"&&!e.isComposing){CARQ=e.target.value;debRender("carQ")}});
+document.addEventListener("compositionend",e=>{if(e.target.id==="carQ"){CARQ=e.target.value;debRender("carQ")}});
 document.addEventListener("change",e=>{if(e.target.id==="mktgAmt"){const v=Math.max(1,num(e.target.value)||100);mktgAmt=v*10000;render()}});
 document.addEventListener("change",e=>{if(e.target.id==="maskNm"){MASK=e.target.checked;try{localStorage.setItem("stark-mask",MASK?"1":"0")}catch(_){}render()}});
 /* 搜尋框：值即時更新，畫面等停止輸入 180ms 才重繪一次，手機打字不卡、鍵盤不閃 */
