@@ -1,17 +1,17 @@
-# Graph Report - stark-crm  (2026-12-13)
+# Graph Report - stark-crm  (2026-12-15)
 
 ## Corpus Check
-- 28 files · ~16,867 words
+- 28 files · ~17,080 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 5 file(s) not represented in the graph (top: (none) 2, .rules 1, .gs 1)
 
 ## Summary
-- 613 nodes · 1090 edges · 25 communities (20 shown, 5 thin omitted)
-- Extraction: 94% EXTRACTED · 6% INFERRED · 0% AMBIGUOUS · INFERRED: 63 edges (avg confidence: 0.85)
+- 621 nodes · 1105 edges · 25 communities (20 shown, 5 thin omitted)
+- Extraction: 94% EXTRACTED · 6% INFERRED · 0% AMBIGUOUS · INFERRED: 65 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `ffac6d1d`
+- Built from commit: `b285c244`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -43,7 +43,7 @@
 ## God Nodes (most connected - your core abstractions)
 1. `active()` - 25 edges
 2. `open()` - 18 edges
-3. `render()` - 16 edges
+3. `render()` - 17 edges
 4. `initStore()` - 15 edges
 5. `sheetHtml()` - 14 edges
 6. `with` - 13 edges
@@ -118,8 +118,8 @@ Cohesion: 0.06
 Nodes (21): BANKS, CO_LOGO, CO_STYLE, copy(), COV, DEF_PROFILE, DEF_TPL, FREQ (+13 more)
 
 ### Community 17 - "08-modules.js"
-Cohesion: 0.07
-Nodes (51): auditWan(), b64e(), canInv(), csv(), ECARDS, exportCsv(), exportJson(), exportPol() (+43 more)
+Cohesion: 0.06
+Nodes (59): auditWan(), b64e(), canInv(), CAR_FIELDS, carItemsText(), carList(), carMasked(), carMonthOf() (+51 more)
 
 ### Community 18 - "07-import.js"
 Cohesion: 0.18
@@ -156,15 +156,15 @@ Nodes (3): famHead(), famMembers(), liveC()
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `active()` connect `04-client.js` to `03-views.js`, `06-report.js`, `01-core.js`, `08-modules.js`, `pd`, `num`, `sheetHtml`?**
-  _High betweenness centrality (0.279) - this node is a cross-community bridge._
+  _High betweenness centrality (0.281) - this node is a cross-community bridge._
 - **Are the 22 inferred relationships involving `active()` (e.g. with `annualSum()` and `cov()`) actually correct?**
   _`active()` has 22 INFERRED edges - model-reasoned connections that need verification._
 - **Should `with` be split into smaller, more focused modules?**
   _Cohesion score 0.047872340425531915 - nodes in this community are weakly interconnected._
 - **Why does `render()` connect `03-views.js` to `08-modules.js`, `05-products.js`?**
-  _High betweenness centrality (0.160) - this node is a cross-community bridge._
-- **Are the 12 inferred relationships involving `render()` (e.g. with `vAdmin()` and `vCard()`) actually correct?**
-  _`render()` has 12 INFERRED edges - model-reasoned connections that need verification._
+  _High betweenness centrality (0.163) - this node is a cross-community bridge._
+- **Are the 13 inferred relationships involving `render()` (e.g. with `vAdmin()` and `vCard()`) actually correct?**
+  _`render()` has 13 INFERRED edges - model-reasoned connections that need verification._
 - **Should `03-views.js` be split into smaller, more focused modules?**
   _Cohesion score 0.06821787414066631 - nodes in this community are weakly interconnected._
 - **Why does `vProducts()` connect `05-products.js` to `03-views.js`?**
