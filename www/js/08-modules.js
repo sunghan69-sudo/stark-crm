@@ -426,7 +426,7 @@ function vCars(){const all=S.cars||[];const L=carList();const cnt={};all.forEach
       <div class="sub" style="margin-top:4px">${esc([c.brand,c.carType].filter(Boolean).join("・"))}${c.start||c.end?`　期間 ${esc(c.start||"")}～${esc(c.end||"")}`:""}</div>
       <div class="sub">${esc([c.phone,c.idNo,c.birth].filter(Boolean).join("　"))}</div></div>`});
   return `<div class="top"><div><h1>車險專區</h1><div class="sub">產險續保名冊，依續保月份排列；圖上被遮住的資料以「＊」保留，點卡片即可修正。</div></div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn p" data-act="carNew">＋ 新增</button></div></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-act="carPull" title="把 LINE 車險管理助手的車險名冊和客戶資料帶進來">🔄 從車險管理助手更新</button><button class="btn p" data-act="carNew">＋ 新增</button></div></div>
     ${chips}<input class="inp" id="carQ" placeholder="搜尋姓名、車牌、電話、保單號…" value="${esc(CARQ)}" style="max-width:420px">
     <div class="sub" style="margin:10px 0">共 ${L.length} 筆，保費合計 ${sum.toLocaleString()} 元${mk?`，其中 ${mk} 筆含＊待補`:""}</div>
     ${L.length?html:`<div class="empty"><b>目前沒有資料</b>${all.length?"換個月份或搜尋條件看看":"按「＋ 新增」建立第一筆"}</div>`}`}
@@ -444,10 +444,56 @@ function openCar(id){const c0=(S.cars||[]).find(x=>x.id===id);const c=c0?clone(c
    <div class="mf">${c0?`<button class="btn ghost" data-del style="margin-right:auto;color:#a8342b">刪除</button>`:""}<button class="btn" data-x>取消</button><button class="btn p" data-ok>儲存</button></div></div></div>`;
   document.getElementById("modalRoot").appendChild(box);
   box.querySelectorAll("[data-x]").forEach(b=>b.onclick=()=>box.remove());
-  const del=box.querySelector("[data-del]");if(del)del.onclick=async()=>{if(del.dataset.arm!=="1"){del.dataset.arm="1";del.textContent="再按一次確認刪除";setTimeout(()=>{del.dataset.arm="";del.textContent="刪除"},3000);return}S.cars=(S.cars||[]).filter(x=>x.id!==c.id);box.remove();render();await writeDoc(c.id,null);toast("已刪除")};
+  const del=box.querySelector("[data-del]");if(del)del.onclick=async()=>{if(del.dataset.arm!=="1"){del.dataset.arm="1";del.textContent="再按一次確認刪除";setTimeout(()=>{del.dataset.arm="";del.textContent="刪除"},3000);return}S.cars=(S.cars||[]).filter(x=>x.id!==c.id);box.remove();render();await writeDoc(c.id,null);
+    if(c0&&c0.asstCarId){const ig=(S.profile.carAsstIgnore||[]).filter(x=>x!==c0.asstCarId);ig.push(c0.asstCarId);S.profile.carAsstIgnore=ig.slice(-2000);saveProfile()} // 刪掉的車，之後從車險管理助手更新不再加回來
+    toast("已刪除")};
   box.querySelector("[data-ok]").onclick=async()=>{box.querySelectorAll("[data-f]").forEach(el=>{const k=el.dataset.f;let v=el.value.trim();
       if(k==="items"){c.items=v.split(/\n+/).map(s=>s.trim()).filter(Boolean).map(s=>{const i=s.lastIndexOf("=");return i>0?{n:s.slice(0,i).trim(),p:Math.round(+s.slice(i+1).replace(/[^\d.]/g,""))||0}:{n:s,p:0}});return}
       if(k==="month"||k==="total"){c[k]=+String(v).replace(/[^\d]/g,"")||0;return}c[k]=v});
     if(!c.total&&c.items.length)c.total=c.items.reduce((s,i)=>s+i.p,0);
     c.type="carpolicy";c.updated=Date.now();const i=(S.cars||[]).findIndex(x=>x.id===c.id);S.cars=S.cars||[];if(i>=0)S.cars[i]=c;else S.cars.push(c);
     box.remove();render();await writeDoc(c.id,clone(c));toast("已儲存")}}
+
+/* ========== 車險專區：從 LINE 車險管理助手更新（以 CRM 登入身分讀取綁定這個帳號的車險名冊與客戶） ========== */
+const ASST_API="https://asia-east1-stark-crm-112f6.cloudfunctions.net/assistantApi";
+function carPlateKey(s){return String(s||"").toUpperCase().replace(/[^0-9A-Z]/g,"")}
+function carYmdToRoc(s,addY){const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(s||""));if(!m)return "";return `${+m[1]+(addY||0)-1911}/${m[2]}/${m[3]}`}
+function carBlank(v){v=String(v==null?"":v).trim();return !v||v.includes("*")}
+// 把車險管理助手的資料併進車險專區：同一台車（原本互相帶過的、或車牌相同）只補空白或含＊的欄位，CRM 已有的資料不蓋掉；沒有的車新增
+function carMergeAsst(cars,clients,mine){
+  const out=[],now=Date.now();let added=0,updated=0,skipped=0;
+  const byId=new Map(mine.map(c=>[c.id,c])),byAsst=new Map(),byPlate=new Map();
+  mine.forEach(c=>{if(c.asstCarId)byAsst.set(c.asstCarId,c);const k=carPlateKey(c.plate);if(k&&!String(c.plate).includes("*")&&!byPlate.has(k))byPlate.set(k,c)});
+  const cliBy=new Map();clients.forEach(b=>{const n=String(b.name||"").trim();if(!n)return;cliBy.set(n,cliBy.has(n)?null:b)}); // 同名兩位以上就不猜
+  const groups=new Map(); // 同一車牌的強制、任意分開記的，併成一台（到期日取最晚）
+  cars.forEach(a=>{const k=carPlateKey(a.plate);if(!k||!/^\d{4}-\d{2}-\d{2}$/.test(a.due||"")){skipped++;return}const g=groups.get(k);if(!g)groups.set(k,{a,ids:[a.id],types:[a.type],crm:a.crmCarId,co:a.company||""});else{g.ids.push(a.id);g.types.push(a.type);if(a.due>g.a.due){g.a=a;if(a.company)g.co=a.company}if(!g.co&&a.company)g.co=a.company;if(!g.crm&&a.crmCarId)g.crm=a.crmCarId}});
+  const touched=new Set(),ign=new Set((S.profile&&S.profile.carAsstIgnore)||[]);
+  groups.forEach((g,k)=>{const a=g.a;
+    let c=(g.crm&&byId.get(g.crm))||g.ids.map(i=>byAsst.get(i)).find(Boolean)||byPlate.get(k);
+    if(!c&&(g.crm||g.ids.some(i=>ign.has(i)))){skipped++;return} // 這台原本是 CRM 帶過去的、CRM 這邊已經刪掉：不再加回來
+    const cli=cliBy.get(String(a.name||"").trim());
+    const phone=cli&&cli.phone?cli.phone:"",birth=cli&&cli.year&&cli.month&&cli.day?`${cli.year-1911}/${String(cli.month).padStart(2,"0")}/${String(cli.day).padStart(2,"0")}`:"";
+    const kinds=[...new Set(g.types.filter(Boolean))].join("、");
+    if(c){if(touched.has(c.id))return;touched.add(c.id);const n=clone(c);let ch=false;
+      const fill=(f,v)=>{if(v&&carBlank(n[f])&&n[f]!==v){n[f]=v;ch=true}};
+      fill("name",a.name);fill("plate",a.plate);fill("company",g.co);if(carBlank(n.end)){fill("end",carYmdToRoc(a.due));if(carBlank(n.start))fill("start",carYmdToRoc(a.due,-1))}fill("phone",phone);fill("birth",birth);
+      if(n.asstCarId!==a.id){n.asstCarId=a.id;ch=true}
+      if(ch){n.updated=now;out.push(n);updated++}}
+    else{const m=+a.due.slice(5,7);
+      out.push({id:"car_"+uid(),type:"carpolicy",kind:"車險",name:a.name||"",plate:a.plate||"",company:g.co,month:m,start:carYmdToRoc(a.due,-1),end:carYmdToRoc(a.due),phone,birth,items:[],total:0,
+        note:`從車險管理助手帶入${kinds?"；險種："+kinds:""}${a.done?"；車險管理助手已標記完成"+(a.premium?"，續保金額 "+a.premium+" 元":""):""}`,src:"LINE 車險管理助手",asstCarId:a.id,updated:now});added++}});
+  return {out,added,updated,skipped,total:cars.length};
+}
+async function carPullAsst(btn){
+  if(S.mode!=="cloud"||!FB||!FB.auth.currentUser){toast("請先登入雲端帳號");return}
+  if(btn){btn.disabled=true;btn.textContent="更新中…"}
+  try{const tk=await FB.auth.currentUser.getIdToken();
+    const r=await fetch(ASST_API,{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+tk,"X-Stark-Crm":"1"},body:"{}"});
+    const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||("連線失敗 "+r.status));
+    const res=carMergeAsst(j.cars||[],j.clients||[],S.cars||[]);
+    S.cars=S.cars||[];res.out.forEach(c=>{const i=S.cars.findIndex(x=>x.id===c.id);if(i>=0)S.cars[i]=c;else S.cars.push(c)});
+    render();await Promise.all(res.out.map(c=>writeDoc(c.id,clone(c))));
+    toast(res.added||res.updated?`已更新：新增 ${res.added} 台、補齊 ${res.updated} 台`:"已是最新，沒有要更新的資料");
+  }catch(e){toast("更新失敗："+(e.message||e))}
+  finally{if(btn&&btn.isConnected){btn.disabled=false;btn.textContent="🔄 從車險管理助手更新"}}
+}

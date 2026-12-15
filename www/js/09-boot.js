@@ -74,6 +74,7 @@ document.addEventListener("click",async e=>{
     case "carM":CARM=+el.dataset.v||0;render();break;
     case "carEdit":openCar(el.dataset.id);break;
     case "carNew":openCar(null);break;
+    case "carPull":carPullAsst(el);break;
     case "bulkPdf":openBulkPdf();break;
     case "polAudit":runPolicyAudit();break;
     case "tour":openTour(false);break;
