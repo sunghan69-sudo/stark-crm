@@ -5,13 +5,13 @@
 /* ========== 常數 ========== */
 const VIEWS=[
   {id:"dashboard",ic:"▦",n:"總覽",s:"總覽"},
+  {id:"circulars",ic:"📄",n:"公文專區",s:"公文"},
   {id:"clients",ic:"👥",n:"客戶",s:"客戶"},
   {id:"reminders",ic:"🔔",n:"保單提醒",s:"提醒"},
   {id:"claims",ic:"🧮",n:"怎麼賠",s:"理賠"},
   {id:"ecard",ic:"🪪",n:"名片",s:"名片"},
   {id:"marketing",ic:"📣",n:"行銷專區",s:"行銷"},
   {id:"cars",ic:"🚗",n:"車險專區",s:"車險"},
-  {id:"circulars",ic:"📄",n:"公文專區",s:"公文"},
   {id:"invrep",ic:"💹",n:"投資型報表",s:"投資型"},
   {id:"proposals",ic:"📑",n:"常用建議書",s:"建議書"},
   {id:"products",ic:"📚",n:"商品庫",s:"商品庫"},
