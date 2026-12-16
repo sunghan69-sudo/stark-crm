@@ -1,17 +1,17 @@
-# Graph Report - stark-crm  (2026-12-15)
+# Graph Report - stark-crm  (2026-12-16)
 
 ## Corpus Check
-- 29 files · ~17,366 words
+- 29 files · ~17,763 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 5 file(s) not represented in the graph (top: (none) 2, .rules 1, .gs 1)
 
 ## Summary
-- 632 nodes · 1119 edges · 26 communities (21 shown, 5 thin omitted)
-- Extraction: 94% EXTRACTED · 6% INFERRED · 0% AMBIGUOUS · INFERRED: 65 edges (avg confidence: 0.85)
+- 649 nodes · 1155 edges · 32 communities (27 shown, 5 thin omitted)
+- Extraction: 94% EXTRACTED · 6% INFERRED · 0% AMBIGUOUS · INFERRED: 66 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `5ebdd0b3`
+- Built from commit: `cbc3197b`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -40,11 +40,17 @@
 - esc
 - famMembers
 - 2026-12-15　系統關聯圖
+- vInv
+- openInvShareDialog
+- loadCircs
+- vCars
+- circPages
+- invMatch
 
 ## God Nodes (most connected - your core abstractions)
 1. `active()` - 25 edges
 2. `open()` - 18 edges
-3. `render()` - 17 edges
+3. `render()` - 18 edges
 4. `initStore()` - 15 edges
 5. `sheetHtml()` - 14 edges
 6. `with` - 13 edges
@@ -62,13 +68,13 @@
   CLAUDE.md → www/js/06-report.js
 - `史塔克客戶管理系統（STARK CRM）程式結構` --references--> `premInYear()`  [INFERRED]
   CLAUDE.md → www/js/06-report.js
-- `rvHtml()` --indirect_call--> `esc()`  [INFERRED]
-  www/js/06-report.js → www/js/01-core.js
+- `openBulkPdf()` --indirect_call--> `esc()`  [INFERRED]
+  www/js/07-import.js → www/js/01-core.js
 
 ## Import Cycles
 - None detected.
 
-## Communities (26 total, 5 thin omitted)
+## Communities (32 total, 5 thin omitted)
 
 ### Community 0 - "with"
 Cohesion: 0.05
@@ -80,7 +86,7 @@ Nodes (58): vAdmin(), cardText(), claimText(), FRAC_BONES, FRAC_DEG, fracSel(), 
 
 ### Community 3 - "04-client.js"
 Cohesion: 0.07
-Nodes (48): active(), isHead(), annuitySchedule(), applyId(), cathayOf(), commitM(), covAuto(), COVD (+40 more)
+Nodes (43): isHead(), applyId(), cathayOf(), commitM(), covAuto(), COVD, COVD_PAGES, covFromPolicies() (+35 more)
 
 ### Community 4 - "open"
 Cohesion: 0.20
@@ -100,7 +106,7 @@ Nodes (29): CAT, catOf(), cnyes(), IDX, news(), out, TW, UA (+21 more)
 
 ### Community 9 - "06-report.js"
 Cohesion: 0.09
-Nodes (44): 史塔克客戶管理系統（STARK CRM）程式結構, ageAtD(), ageY(), annivIn(), applyCathayCov(), applyDeathYears(), buildReport(), cathayPeriod() (+36 more)
+Nodes (45): 史塔克客戶管理系統（STARK CRM）程式結構, active(), annuitySchedule(), ageAtD(), ageY(), annivIn(), applyCathayCov(), applyDeathYears() (+37 more)
 
 ### Community 11 - "02-store.js"
 Cohesion: 0.08
@@ -119,16 +125,16 @@ Cohesion: 0.06
 Nodes (21): BANKS, CO_LOGO, CO_STYLE, copy(), COV, DEF_PROFILE, DEF_TPL, FREQ (+13 more)
 
 ### Community 17 - "08-modules.js"
-Cohesion: 0.06
-Nodes (64): auditWan(), b64e(), canInv(), CAR_FIELDS, carBlank(), carItemsText(), carList(), carMasked() (+56 more)
+Cohesion: 0.08
+Nodes (31): auditWan(), CAR_FIELDS, carBlank(), carItemsText(), carMergeAsst(), carPlateKey(), carPullAsst(), carYmdToRoc() (+23 more)
 
 ### Community 18 - "07-import.js"
 Cohesion: 0.18
 Nodes (23): aiExtract(), bulkHeadName(), bulkImportOne(), bulkNp(), cathaySplit(), enforceOneMain(), expandBulkFiles(), loadJsZip() (+15 more)
 
 ### Community 19 - "09-boot.js"
-Cohesion: 0.12
-Nodes (18): canProd(), CARE_F, COVD_KEYS, CVIEW, debRender(), DTAB, MASK, MKTG (+10 more)
+Cohesion: 0.11
+Nodes (19): canProd(), CARE_F, CIRC_IMG, COVD_KEYS, CVIEW, debRender(), DTAB, MASK (+11 more)
 
 ### Community 20 - "pd"
 Cohesion: 0.24
@@ -143,8 +149,8 @@ Cohesion: 0.25
 Nodes (9): byCompany(), fmt(), mainsOf(), polCo(), polCode(), policyGroups(), polKey(), sheetHtml() (+1 more)
 
 ### Community 23 - "esc"
-Cohesion: 0.28
-Nodes (9): coBadge(), coBadgeTxt(), coColor(), coLogo(), coName(), coShort(), esc(), parsePay() (+1 more)
+Cohesion: 0.24
+Nodes (10): coBadge(), coBadgeTxt(), coColor(), coLogo(), coName(), coShort(), esc(), parsePay() (+2 more)
 
 ### Community 24 - "famMembers"
 Cohesion: 0.67
@@ -154,23 +160,47 @@ Nodes (3): famHead(), famMembers(), liveC()
 Cohesion: 0.33
 Nodes (5): 2026-12-15　系統關聯圖, 備註, 史塔克系統開發記錄, 各系統功能, 連動清單
 
+### Community 26 - "vInv"
+Cohesion: 0.19
+Nodes (15): canInv(), invCo(), invCoHead(), invCoTag(), invN(), invP(), invPolicy(), invPolTag() (+7 more)
+
+### Community 27 - "openInvShareDialog"
+Cohesion: 0.27
+Nodes (14): b64e(), openInvShareDialog(), openShareDialog(), shareCard(), shareCat(), shareCode(), shareCodeMsg(), shareCounts() (+6 more)
+
+### Community 28 - "loadCircs"
+Cohesion: 0.25
+Nodes (11): circAdd(), circCoRank(), circFs(), circLive(), circRoc(), circShrink(), confirmBox(), delCirc() (+3 more)
+
+### Community 29 - "vCars"
+Cohesion: 0.50
+Nodes (5): carList(), carMasked(), carMonthOf(), carRocToNum(), vCars()
+
+### Community 30 - "circPages"
+Cohesion: 0.50
+Nodes (4): circName(), circPages(), dlCirc(), openCirc()
+
+### Community 31 - "invMatch"
+Cohesion: 0.67
+Nodes (3): invImport(), invMatch(), invMerge()
+
 ## Knowledge Gaps
 - **5 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `active()` connect `04-client.js` to `03-views.js`, `06-report.js`, `01-core.js`, `08-modules.js`, `pd`, `num`, `sheetHtml`?**
-  _High betweenness centrality (0.277) - this node is a cross-community bridge._
+- **Why does `active()` connect `06-report.js` to `03-views.js`, `04-client.js`, `01-core.js`, `08-modules.js`, `pd`, `num`, `sheetHtml`, `openInvShareDialog`?**
+  _High betweenness centrality (0.281) - this node is a cross-community bridge._
 - **Are the 22 inferred relationships involving `active()` (e.g. with `annualSum()` and `cov()`) actually correct?**
   _`active()` has 22 INFERRED edges - model-reasoned connections that need verification._
 - **Should `with` be split into smaller, more focused modules?**
   _Cohesion score 0.047872340425531915 - nodes in this community are weakly interconnected._
-- **Why does `render()` connect `03-views.js` to `08-modules.js`, `05-products.js`?**
-  _High betweenness centrality (0.160) - this node is a cross-community bridge._
-- **Are the 13 inferred relationships involving `render()` (e.g. with `vAdmin()` and `vCard()`) actually correct?**
-  _`render()` has 13 INFERRED edges - model-reasoned connections that need verification._
+- **Why does `render()` connect `03-views.js` to `05-products.js`, `08-modules.js`, `vInv`, `loadCircs`, `vCars`?**
+  _High betweenness centrality (0.164) - this node is a cross-community bridge._
+- **Are the 14 inferred relationships involving `render()` (e.g. with `vAdmin()` and `vCard()`) actually correct?**
+  _`render()` has 14 INFERRED edges - model-reasoned connections that need verification._
 - **Should `03-views.js` be split into smaller, more focused modules?**
   _Cohesion score 0.06821787414066631 - nodes in this community are weakly interconnected._
 - **Why does `vProducts()` connect `05-products.js` to `03-views.js`?**
-  _High betweenness centrality (0.073) - this node is a cross-community bridge._
+  _High betweenness centrality (0.072) - this node is a cross-community bridge._
