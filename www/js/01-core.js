@@ -7,7 +7,7 @@ const VIEWS=[
   {id:"dashboard",ic:"▦",n:"總覽",s:"總覽"},
   {id:"circulars",ic:"📄",n:"公文專區",s:"公文"},
   {id:"clients",ic:"👥",n:"客戶保單資訊",s:"客戶保單"},
-  {id:"reminders",ic:"🔔",n:"保單提醒",s:"提醒"},
+  {id:"reminders",ic:"🔔",n:"保單提醒",s:"提醒",more:1},
   {id:"claims",ic:"🧮",n:"怎麼賠",s:"理賠",more:1},
   {id:"ecard",ic:"🪪",n:"名片",s:"名片",more:1},
   {id:"marketing",ic:"📣",n:"熱賣商品投資型標的",s:"熱賣標的"},
