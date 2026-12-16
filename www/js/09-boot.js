@@ -18,6 +18,10 @@ const TK_TW_POOL="2330,2317,2303,2454,2308,2382,3231,2356,2324,2353,2357,2409,34
 const TK_US_POOL="NVDA,TSLA,AAPL,AMD,PLTR,SOFI,F,INTC,AMZN,BAC,MSFT,GOOGL,META,AAL,NIO,LCID,SMCI,MU,T,PFE,MARA,RIVN,CCL,WBD,SNAP,GRAB,HOOD,AVGO,UBER,BABA,TSM,SOUN,RGTI,IONQ,NU,VZ,WMT,XOM,CSCO,ORCL,NFLX,COIN,MSTR,RIOT,GME,OPEN,ITUB,VALE,ABEV,KVUE,QS,PLUG,CLSK,JBLU".split(",").map(c=>"USS:"+c+":STOCK");
 let TKR=(()=>{try{return JSON.parse(localStorage.getItem("stark-tkr")||"null")}catch(e){return null}})(),tkrAt=0,tkrBusy=false;
 try{document.addEventListener("visibilitychange",()=>{if(!document.hidden&&S.view==="dashboard"){tkrAt=0;loadTicker()}})}catch(e){}
+/* ========== 公文專區 ========== */
+let CIRCS=null,CIRC_AT=0,CIRC_BUSY=false,CIRC_ERR="",CIRC_CO="",CIRC_Q="";const CIRC_IMG={};
+document.addEventListener("input",e=>{if(e.target.id==="circQ"&&!e.isComposing){CIRC_Q=e.target.value;const p=e.target.selectionStart;render();const q=document.getElementById("circQ");if(q){q.focus();try{q.setSelectionRange(p,p)}catch(_){}}}});
+document.addEventListener("change",e=>{if(e.target.id==="circFile"){const fl=[...(e.target.files||[])];e.target.value="";circAdd(fl)}});
 let CVIEW=(()=>{try{return localStorage.getItem("stark-cview")||"list"}catch(e){return "list"}})(),FQ="",MASK=(()=>{try{return localStorage.getItem("stark-mask")==="1"}catch(e){return false}})();
 const COVD_KEYS=COVD.flatMap(g=>g[1].map(i=>i[0]));
 const TERMS_PROMPT=`你是台灣人身保險條款分析師。附件是一份保險商品條款（或商品說明書／DM）。請讀出各項給付，整理成計算規則，只回傳一個 JSON 物件：
@@ -74,6 +78,10 @@ document.addEventListener("click",async e=>{
     case "carM":CARM=+el.dataset.v||0;render();break;
     case "carEdit":openCar(el.dataset.id);break;
     case "carNew":openCar(null);break;
+    case "circCo":CIRC_CO=el.dataset.v||"";render();break;
+    case "circView":openCirc(el.dataset.id);break;
+    case "circDl":dlCirc(el.dataset.id);break;
+    case "circDel":delCirc(el.dataset.id);break;
     case "carPull":carPullAsst(el);break;
     case "bulkPdf":openBulkPdf();break;
     case "polAudit":runPolicyAudit();break;

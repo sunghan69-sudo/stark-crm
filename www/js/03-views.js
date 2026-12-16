@@ -17,7 +17,7 @@ function render(){
   if(S.mode==="loading"||(S.mode==="cloud"&&!S.loaded)){m.innerHTML=`<div class="empty"><b>載入中…</b>正在讀取你的客戶資料</div>`;return}
   const banner=S.mode==="local"?`<div class="banner">💾 目前為<b>本機模式</b>：資料只存在這台裝置。到「設定」可以改用雲端同步，或匯出備份。</div>`:"";
   if(S.view==="products"&&!canProd())S.view="dashboard";if(S.view==="invrep"&&!canInv())S.view="dashboard";
-  const fn={dashboard:vDash,clients:vClients,reminders:vRem,claims:vClaims,services:vSvc,ecard:vCard,marketing:vMkt,invrep:vInv,cars:vCars,proposals:vProps,setup:vSetup,products:vProducts,admin:vAdmin}[S.view]||vDash;
+  const fn={dashboard:vDash,clients:vClients,reminders:vRem,claims:vClaims,services:vSvc,ecard:vCard,marketing:vMkt,invrep:vInv,cars:vCars,circulars:vCirculars,proposals:vProps,setup:vSetup,products:vProducts,admin:vAdmin}[S.view]||vDash;
   const pendN2=S.isAdmin&&S.view!=="admin"?(S.apps||[]).filter(a=>a.status==="pending"&&!(S.members||{})[a.uid]).length+(S.resets||[]).filter(a=>a.status==="pending").length:0;
   m.innerHTML=banner+(pendN2?`<a href="#admin" class="banner" style="display:block;background:#fff4e5;border-color:#f7d9a8;color:#8a4b00;text-decoration:none">🔔 有 ${pendN2} 件申請（加入／重設密碼）等待你覆核，點這裡處理 ›</a>`:"")+fn();
 }
@@ -248,6 +248,7 @@ function vClients(){if(CVIEW==="fam")return vFamGrid();
   }).join("");
   return `<div class="top ptop"><div><h1>客戶</h1><div class="sub">共 ${S.clients.length} 位${list.length!==S.clients.length?`・符合 ${list.length} 位`:""}</div></div>
    <div class="row pact"><div class="seg"><button class="btn sm on" data-act="cview" data-v="list">☰ 列表</button><button class="btn sm" data-act="cview" data-v="fam">🏠 家庭</button></div>${pMore(`<button class="pmi" data-act="bulkPdf">📂 批次匯入保單 PDF</button>${S.isAdmin?`<label class="pmi">📥 匯入永旭保單<input type="file" id="polFile" accept=".json,application/json" style="display:none"></label><button class="pmi" data-act="polAudit">🩺 保單健檢</button>`:""}${list.length&&S.filter!=="all"?`<button class="pmi" data-act="bulkMsg">📣 對這 ${list.length} 位群發關懷訊息</button>`:""}`)}<button class="btn p hide-m" data-act="newClient">＋ 新增客戶</button></div></div>
+   ${vCircMarquee()}
    <div class="sbar"><span class="sbi">🔍</span><input class="inp search" id="q" placeholder="搜尋姓名、電話、地址、標籤、家庭…" value="${esc(S.q)}" autocomplete="off"></div>
    <div class="chips hs">${FILTERS.map(f=>`<button class="chip ${S.filter===f.id?"on":""}" data-act="filter" data-f="${f.id}">${f.n}</button>`).join("")}${String(S.filter||"").startsWith("st:")?`<button class="chip on" data-act="filter" data-f="all">階段：${esc(S.filter.slice(3))} ✕</button>`:""}</div>
    ${tags.length?`<div class="chips hs tagrow"><span class="sub" style="padding:5px 0;flex:0 0 auto">標籤</span>${tags.map(t=>`<button class="chip ${S.tag===t?"on":""}" data-act="tagf" data-t="${esc(t)}">#${esc(t)}</button>`).join("")}</div>`:""}
