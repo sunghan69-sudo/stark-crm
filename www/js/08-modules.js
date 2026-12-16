@@ -425,7 +425,7 @@ function vCars(){const all=S.cars||[];const L=carList();const cnt={};all.forEach
       <div><b>${(+c.total||0).toLocaleString()}</b> 元</div></div>
       <div class="sub" style="margin-top:4px">${esc([c.brand,c.carType].filter(Boolean).join("・"))}${c.start||c.end?`　期間 ${esc(c.start||"")}～${esc(c.end||"")}`:""}</div>
       <div class="sub">${esc([c.phone,c.idNo,c.birth].filter(Boolean).join("　"))}</div></div>`});
-  return `<div class="top"><div><h1>車險專區</h1><div class="sub">產險續保名冊，依續保月份排列；圖上被遮住的資料以「＊」保留，點卡片即可修正。</div></div>
+  return `<div class="top"><div><h1>車險管理專區</h1><div class="sub">產險續保名冊，依續保月份排列；圖上被遮住的資料以「＊」保留，點卡片即可修正。</div></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-act="carPull" title="把 LINE 車險管理助手的車險名冊和客戶資料帶進來">🔄 從車險管理助手更新</button><button class="btn p" data-act="carNew">＋ 新增</button></div></div>
     ${chips}<input class="inp" id="carQ" placeholder="搜尋姓名、車牌、電話、保單號…" value="${esc(CARQ)}" style="max-width:420px">
     <div class="sub" style="margin:10px 0">共 ${L.length} 筆，保費合計 ${sum.toLocaleString()} 元${mk?`，其中 ${mk} 筆含＊待補`:""}</div>
