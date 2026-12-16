@@ -1,17 +1,17 @@
 # Graph Report - stark-crm  (2026-12-16)
 
 ## Corpus Check
-- 29 files · ~17,775 words
+- 29 files · ~17,774 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 5 file(s) not represented in the graph (top: (none) 2, .rules 1, .gs 1)
 
 ## Summary
-- 650 nodes · 1157 edges · 32 communities (27 shown, 5 thin omitted)
-- Extraction: 94% EXTRACTED · 6% INFERRED · 0% AMBIGUOUS · INFERRED: 67 edges (avg confidence: 0.85)
+- 650 nodes · 1156 edges · 32 communities (27 shown, 5 thin omitted)
+- Extraction: 94% EXTRACTED · 6% INFERRED · 0% AMBIGUOUS · INFERRED: 66 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `76279ad0`
+- Built from commit: `0d2ace45`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -50,7 +50,7 @@
 ## God Nodes (most connected - your core abstractions)
 1. `active()` - 25 edges
 2. `open()` - 18 edges
-3. `render()` - 18 edges
+3. `render()` - 17 edges
 4. `initStore()` - 15 edges
 5. `sheetHtml()` - 14 edges
 6. `with` - 13 edges
@@ -197,9 +197,9 @@ _Questions this graph is uniquely positioned to answer:_
 - **Should `with` be split into smaller, more focused modules?**
   _Cohesion score 0.047872340425531915 - nodes in this community are weakly interconnected._
 - **Why does `render()` connect `03-views.js` to `05-products.js`, `08-modules.js`, `vInv`, `loadCircs`, `vCars`?**
-  _High betweenness centrality (0.164) - this node is a cross-community bridge._
-- **Are the 14 inferred relationships involving `render()` (e.g. with `vAdmin()` and `vCard()`) actually correct?**
-  _`render()` has 14 INFERRED edges - model-reasoned connections that need verification._
+  _High betweenness centrality (0.163) - this node is a cross-community bridge._
+- **Are the 13 inferred relationships involving `render()` (e.g. with `vAdmin()` and `vCard()`) actually correct?**
+  _`render()` has 13 INFERRED edges - model-reasoned connections that need verification._
 - **Should `03-views.js` be split into smaller, more focused modules?**
   _Cohesion score 0.06821787414066631 - nodes in this community are weakly interconnected._
 - **Why does `vProducts()` connect `05-products.js` to `03-views.js`?**
