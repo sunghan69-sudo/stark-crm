@@ -1,5 +1,6 @@
 /* 史塔克CRM｜啟動與事件：載入時執行的程式（依原本順序）、全站事件委派、路由與初始化。必須最後載入。 */
 "use strict";
+let navMoreOpen=false; /* 選單「其他連結」下拉是否展開（03-views.js render() 會讀） */
 /* 載入檢查：任一模組沒載到（網路中斷）就停止啟動，提示重新整理，避免畫面半壞 */
 if(![typeof esc,typeof initStore,typeof vDash,typeof openClient,typeof vProducts,typeof buildReport,typeof openScan,typeof vInv].every(t=>t==="function")){
   document.body.innerHTML='<div style="font-family:system-ui;padding:40px 24px;text-align:center;color:#333"><h2 style="margin:0 0 8px">程式沒有完整載入</h2><p style="color:#666">可能是網路不穩，請重新整理一次。</p><button onclick="location.reload()" style="margin-top:12px;padding:10px 22px;border-radius:10px;border:0;background:#16324F;color:#fff;font-size:15px">重新整理</button></div>';
@@ -61,7 +62,10 @@ const TOUR_SRC="media/tour.mp4?v=62",TOUR_SINCE=Date.parse("2026-11-16T09:20:00Z
 /* ========== 事件 ========== */
 function canProd(){return S.mode!=="cloud"||!!S.isAdmin}
 function route(){const h=(location.hash||"").slice(1);S.view=VIEWS.some(v=>v.id===h)&&(h!=="products"||canProd())&&(h!=="invrep"||canInv())?h:"dashboard";render();try{window.scrollTo(0,0)}catch(_){}}
-window.addEventListener("hashchange",route);
+window.addEventListener("hashchange",()=>{navMoreOpen=false;route()});
+document.addEventListener("click",e=>{const b=e.target.closest("[data-navmore]");if(b){e.preventDefault();navMoreSet(!navMoreOpen);return}
+  if(navMoreOpen)navMoreSet(false)});
+window.addEventListener("resize",()=>{if(navMoreOpen&&window.matchMedia("(min-width:901px)").matches)navMoreSet(false)});
 (function(){const fab=document.getElementById("navFab"),back=document.getElementById("navBack"),navEl=document.getElementById("nav");
   const close=()=>document.body.classList.remove("nav-open");
   if(fab)fab.addEventListener("click",()=>document.body.classList.toggle("nav-open"));

@@ -7,7 +7,13 @@
 function render(){
   const nav=document.getElementById("nav");
   const pendN=S.isAdmin?(S.apps||[]).filter(a=>a.status==="pending"&&!(S.members||{})[a.uid]).length+(S.resets||[]).filter(a=>a.status==="pending").length:0;
-  nav.innerHTML=VIEWS.filter(v=>(v.id!=="admin"||S.isAdmin)&&(v.id!=="products"||canProd())&&(v.id!=="invrep"||canInv())).map(v=>`<a href="#${v.id}" class="${S.view===v.id?"on":""}"><span class="ic">${v.ic}</span><span class="nlbl"><span class="nf">${v.n}</span><span class="ns">${v.s||v.n}</span></span>${v.id==="admin"&&pendN?`<span class="nbadge">${pendN}</span>`:""}</a>`).join("");
+  const navA=v=>`<a href="#${v.id}" class="${S.view===v.id?"on":""}"><span class="ic">${v.ic}</span><span class="nlbl"><span class="nf">${v.n}</span><span class="ns">${v.s||v.n}</span></span>${v.id==="admin"&&pendN?`<span class="nbadge">${pendN}</span>`:""}</a>`;
+  const navV=VIEWS.filter(v=>(v.id!=="admin"||S.isAdmin)&&(v.id!=="products"||canProd())&&(v.id!=="invrep"||canInv()));
+  const navM=navV.filter(v=>v.more),navCur=navM.find(v=>v.id===S.view);
+  const navDD=navM.length?`<div class="navmore${navMoreOpen?" open":""}${navCur?" act":""}"><button type="button" class="navmb" data-navmore="1" aria-expanded="${navMoreOpen?"true":"false"}"><span class="ic">☰</span><span class="nlbl"><span class="nf">其他連結${navCur?"：<b>"+navCur.n+"</b>":""}</span><span class="ns">其他</span></span><span class="navcaret">▾</span></button><div class="navsub">${navM.map(navA).join("")}</div></div>`:"";
+  const navI=navV.findIndex(v=>v.id==="setup");
+  nav.innerHTML=navV.filter(v=>!v.more).map((v,i,a)=>(v.id==="setup"?navDD:"")+navA(v)).join("")+(navI<0?navDD:"");
+  if(navMoreOpen)navMorePos();
   document.getElementById("brandSub").textContent=S.profile.agent?"Stark Insurance CRM｜"+S.profile.agent:"Stark Insurance CRM";
   const m=document.getElementById("main");
   document.body.classList.toggle("gate",S.mode==="setup"||S.mode==="login"||S.mode==="gate");
@@ -21,6 +27,10 @@ function render(){
   const pendN2=S.isAdmin&&S.view!=="admin"?(S.apps||[]).filter(a=>a.status==="pending"&&!(S.members||{})[a.uid]).length+(S.resets||[]).filter(a=>a.status==="pending").length:0;
   m.innerHTML=banner+(pendN2?`<a href="#admin" class="banner" style="display:block;background:#fff4e5;border-color:#f7d9a8;color:#8a4b00;text-decoration:none">🔔 有 ${pendN2} 件申請（加入／重設密碼）等待你覆核，點這裡處理 ›</a>`:"")+fn();
 }
+/* 選單「其他連結」下拉：桌機頂部選單會水平捲動，所以下拉用 fixed 定位對齊按鈕 */
+function navMorePos(){const w=document.querySelector(".navmore"),sub=w&&w.querySelector(".navsub"),b=w&&w.querySelector(".navmb");if(!sub)return;
+  if(window.matchMedia("(min-width:901px)").matches){const r=b.getBoundingClientRect();sub.style.top=Math.round(r.bottom+6)+"px";sub.style.left=Math.round(Math.min(r.left,window.innerWidth-sub.offsetWidth-12))+"px"}else{sub.style.top="";sub.style.left=""}}
+function navMoreSet(open){navMoreOpen=!!open;const w=document.querySelector(".navmore");if(!w)return;w.classList.toggle("open",navMoreOpen);const b=w.querySelector(".navmb");if(b)b.setAttribute("aria-expanded",navMoreOpen?"true":"false");if(navMoreOpen)navMorePos()}
 /* ========== 市場快訊（資料由 GitHub Actions 每日更新到 data 分支） ========== */
 const MKT_URL="https://raw.githubusercontent.com/sunghan69-sudo/stark-crm/data/market.json";
 let MKT=null,mktAt=0;
@@ -246,7 +256,7 @@ function vClients(){if(CVIEW==="fam")return vFamGrid();
       <td class="hide-m sub">${lc>=9999?"—":lc===0?"今天":lc+" 天前"}</td>
       <td class="hide-m">${(c.tags||[]).map(t=>`<span class="tag o">${esc(t)}</span>`).join("")}</td></tr>`;
   }).join("");
-  return `<div class="top ptop"><div><h1>客戶</h1><div class="sub">共 ${S.clients.length} 位${list.length!==S.clients.length?`・符合 ${list.length} 位`:""}</div></div>
+  return `<div class="top ptop"><div><h1>客戶保單資訊</h1><div class="sub">共 ${S.clients.length} 位${list.length!==S.clients.length?`・符合 ${list.length} 位`:""}</div></div>
    <div class="row pact"><div class="seg"><button class="btn sm on" data-act="cview" data-v="list">☰ 列表</button><button class="btn sm" data-act="cview" data-v="fam">🏠 家庭</button></div>${pMore(`<button class="pmi" data-act="bulkPdf">📂 批次匯入保單 PDF</button>${S.isAdmin?`<label class="pmi">📥 匯入永旭保單<input type="file" id="polFile" accept=".json,application/json" style="display:none"></label><button class="pmi" data-act="polAudit">🩺 保單健檢</button>`:""}${list.length&&S.filter!=="all"?`<button class="pmi" data-act="bulkMsg">📣 對這 ${list.length} 位群發關懷訊息</button>`:""}`)}<button class="btn p hide-m" data-act="newClient">＋ 新增客戶</button></div></div>
    ${vCircMarquee()}
    <div class="sbar"><span class="sbi">🔍</span><input class="inp search" id="q" placeholder="搜尋姓名、電話、地址、標籤、家庭…" value="${esc(S.q)}" autocomplete="off"></div>

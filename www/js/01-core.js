@@ -6,14 +6,14 @@
 const VIEWS=[
   {id:"dashboard",ic:"▦",n:"總覽",s:"總覽"},
   {id:"circulars",ic:"📄",n:"公文專區",s:"公文"},
-  {id:"clients",ic:"👥",n:"客戶",s:"客戶"},
+  {id:"clients",ic:"👥",n:"客戶保單資訊",s:"客戶保單"},
   {id:"reminders",ic:"🔔",n:"保單提醒",s:"提醒"},
-  {id:"claims",ic:"🧮",n:"怎麼賠",s:"理賠"},
-  {id:"ecard",ic:"🪪",n:"名片",s:"名片"},
-  {id:"marketing",ic:"📣",n:"行銷專區",s:"行銷"},
+  {id:"claims",ic:"🧮",n:"怎麼賠",s:"理賠",more:1},
+  {id:"ecard",ic:"🪪",n:"名片",s:"名片",more:1},
+  {id:"marketing",ic:"📣",n:"熱賣商品投資型標的",s:"熱賣標的"},
   {id:"cars",ic:"🚗",n:"車險專區",s:"車險"},
-  {id:"invrep",ic:"💹",n:"投資型報表",s:"投資型"},
-  {id:"products",ic:"📚",n:"商品庫",s:"商品庫"},
+  {id:"invrep",ic:"💹",n:"投資型績效報表",s:"績效報表"},
+  {id:"products",ic:"📚",n:"商品庫",s:"商品庫",more:1},
   {id:"setup",ic:"⚙",n:"設定",s:"設定"},
   {id:"admin",ic:"🛡",n:"帳號管理",s:"帳號"}
 ];
