@@ -533,7 +533,8 @@ function vCirculars(){loadCircs();const all=CIRCS||[];
     ${list.length?`<div class="circs">${list.map(card).join("")}</div>`:`<div class="empty">${CIRCS?"沒有符合的公文":"讀取中…"}</div>`}`}`}
 async function circPages(id){if(CIRC_IMG[id])return CIRC_IMG[id];const fs=circFs();const x=(CIRCS||[]).find(c=>c.id===id);const n=Math.max(1,+(x&&x.pages)||1);
   const docs=await Promise.all(Array.from({length:n},(_,i)=>fs.collection("circularPages").doc(id+"_p"+(i+1)).get()));
-  const imgs=docs.filter(d=>d.exists).map(d=>d.data().img).filter(Boolean);CIRC_IMG[id]=imgs;return imgs}
+  const imgs=docs.filter(d=>d.exists).map(d=>d.data().img).filter(circImgOk);CIRC_IMG[id]=imgs;return imgs}
+function circImgOk(s){return typeof s==="string"&&/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(s)}
 function circName(x,i,n){return `${x.date||""}_${x.co||""}_${String(x.title||"公文").replace(/[\\/:*?"<>|\s]+/g,"").slice(0,24)}${n>1?"_p"+(i+1):""}.jpg`}
 async function openCirc(id){const x=(CIRCS||[]).find(c=>c.id===id);if(!x)return;const box=document.createElement("div");
   box.innerHTML=`<div class="mask"><div class="modal" style="max-width:860px"><div class="mh"><b>📄 ${esc(x.co||"")}｜${esc(x.title||"")}</b><button class="btn ghost x" data-x>✕</button></div><div class="mb" style="max-height:78vh;overflow:auto" data-body><div class="sub">讀取中…</div></div></div></div>`;
@@ -543,17 +544,19 @@ async function openCirc(id){const x=(CIRCS||[]).find(c=>c.id===id);if(!x)return;
 async function dlCirc(id){const x=(CIRCS||[]).find(c=>c.id===id);if(!x)return;try{toast("準備下載…");const imgs=await circPages(id);
   imgs.forEach((s,i)=>setTimeout(()=>{const a=document.createElement("a");a.href=s;a.download=circName(x,i,imgs.length);document.body.appendChild(a);a.click();a.remove()},i*400))}catch(e){toast("下載失敗："+(e&&e.message||e))}}
 function delCirc(id){const x=(CIRCS||[]).find(c=>c.id===id);const fs=circFs();if(!x||!S.isAdmin||!fs)return;
-  confirmBox(`確定刪除「${x.co}｜${x.title}」這份公文？`,async()=>{try{const n=Math.max(1,+x.pages||1);for(let i=1;i<=n;i++)await fs.collection("circularPages").doc(id+"_p"+i).delete();await fs.collection("circulars").doc(id).delete();delete CIRC_IMG[id];toast("已刪除");loadCircs(true)}catch(e){toast("刪除失敗："+(e&&e.code||e&&e.message||e))}})}
+  confirmBox(`確定刪除「${x.co}｜${x.title}」這份公文？`,async()=>{try{const n=Math.max(1,+x.pages||1);const bt=fs.batch();bt.delete(fs.collection("circulars").doc(id));for(let i=1;i<=n;i++)bt.delete(fs.collection("circularPages").doc(id+"_p"+i));await bt.commit();delete CIRC_IMG[id];toast("已刪除");loadCircs(true)}catch(e){toast("刪除失敗："+(e&&e.code||e&&e.message||e))}})}
 /* 圖片縮成寬 1100px 的 JPEG，單頁控制在 700KB 內（Firestore 單筆上限 1MB） */
 async function circShrink(file){const url=URL.createObjectURL(file);try{const im=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=url});
-  let w=Math.min(1100,im.naturalWidth),q=0.82,out="";for(let t=0;t<6;t++){const h=Math.round(im.naturalHeight*w/im.naturalWidth);const cv=document.createElement("canvas");cv.width=w;cv.height=h;const g=cv.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,w,h);g.drawImage(im,0,0,w,h);out=cv.toDataURL("image/jpeg",q);if(out.length<700000)break;q-=0.1;w=Math.round(w*0.85)}return out}finally{URL.revokeObjectURL(url)}}
+  let w=Math.min(1100,im.naturalWidth),q=0.82,out="";for(let t=0;t<6;t++){const h=Math.round(im.naturalHeight*w/im.naturalWidth);const cv=document.createElement("canvas");cv.width=w;cv.height=h;const g=cv.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,w,h);g.drawImage(im,0,0,w,h);out=cv.toDataURL("image/jpeg",q);if(out.length<700000)break;q-=0.1;w=Math.round(w*0.85)}if(out.length>900000)throw new Error("單頁圖檔過大，請裁切後再上傳");return out}finally{URL.revokeObjectURL(url)}}
 const CIRC_PROMPT=`你是台灣保險經紀公司的行政助理。附件是同一份保險公司公文（可能多頁）。請讀出重點，只回傳一個 JSON 物件，不要其他文字：
 {"co":"發文的保險公司簡稱，例如 台灣人壽、全球人壽、保誠人壽","date":"發文日期 YYYY-MM-DD（民國年加1911）","no":"發文字號，沒有就空字串","title":"主旨濃縮成一句（30字內）","summary":"給業務員看的一句話重點（50字內）","marquee":"跑馬燈用的一句話（25字內，含最重要的日期）","deadline":"業務員最需要注意的截止或生效日 YYYY-MM-DD，沒有就空字串","points":["須注意的事項，每點一句，最多6點"]}
 規則：日期一律轉西元；看不清楚的欄位填空字串，不要猜。`;
 async function circAdd(files){if(!S.isAdmin||!files.length)return;const fs=circFs();if(!fs){toast("要登入雲端帳號");return}
   const imgs=[];const blobs=[];toast("讀取圖檔…");
-  for(const f of files){if(f.type==="application/pdf"){for(const b of await pdfToImages(f)){blobs.push(b);imgs.push(await circShrink(b))}}else{blobs.push(f);imgs.push(await circShrink(f))}}
-  let d={};try{toast("Gemini 讀公文重點中…");d=await aiExtract(blobs,CIRC_PROMPT)||{}}catch(e){toast("Gemini 沒讀到，請手動填");d={}}
+  try{for(const f of files){if(imgs.length>=10)break;if(f.type==="application/pdf"){for(const b of await pdfToImages(f)){if(imgs.length>=10)break;blobs.push(b);imgs.push(await circShrink(b))}}else{blobs.push(f);imgs.push(await circShrink(f))}}}
+  catch(e){toast(String(e&&e.message||e));return}
+  if(!imgs.length)return;if(files.length>10||imgs.length>=10)toast("單份公文最多 10 頁，只取前 10 頁");
+  let d={};try{toast("Gemini 讀公文重點中…");d=await aiExtract(blobs.slice(0,4),CIRC_PROMPT)||{}}catch(e){toast("Gemini 沒讀到，請手動填");d={}}
   const box=document.createElement("div");const F=(k,l,v)=>`<label class="fld"><span>${l}</span><input class="inp" data-k="${k}" value="${esc(v||"")}"></label>`;
   box.innerHTML=`<div class="mask"><div class="modal" style="max-width:640px"><div class="mh"><b>＋ 新增公文（${imgs.length} 頁）</b><button class="btn ghost x" data-x>✕</button></div><div class="mb" style="max-height:70vh;overflow:auto">
     ${F("co","保險公司",d.co)}${F("date","發文日期（YYYY-MM-DD）",d.date)}${F("no","發文字號",d.no)}${F("title","主旨",d.title)}${F("summary","一句話重點",d.summary)}${F("marquee","跑馬燈文字",d.marquee)}${F("deadline","須注意日期（YYYY-MM-DD，可空白）",d.deadline)}
@@ -563,6 +566,6 @@ async function circAdd(files){if(!S.isAdmin||!files.length)return;const fs=circF
   box.querySelector("[data-save]").onclick=async ev=>{const v={};box.querySelectorAll("[data-k]").forEach(i=>v[i.dataset.k]=i.value.trim());
     if(!v.co||!/^\d{4}-\d{2}-\d{2}$/.test(v.date)||!v.title){toast("保險公司、發文日期、主旨要填");return}if(v.deadline&&!/^\d{4}-\d{2}-\d{2}$/.test(v.deadline)){toast("須注意日期格式不對");return}
     ev.target.disabled=true;try{const ref=fs.collection("circulars").doc();const id=ref.id;
-      for(let i=0;i<imgs.length;i++)await fs.collection("circularPages").doc(id+"_p"+(i+1)).set({cid:id,n:i+1,img:imgs[i]});
-      await ref.set({co:v.co,date:v.date,no:v.no,title:v.title,summary:v.summary,marquee:v.marquee||v.title,deadline:v.deadline,points:v.points.split("\n").map(s=>s.trim()).filter(Boolean),pages:imgs.length,createdAt:new Date().toISOString()});
+      const bt=fs.batch();for(let i=0;i<imgs.length;i++)bt.set(fs.collection("circularPages").doc(id+"_p"+(i+1)),{cid:id,n:i+1,img:imgs[i]});
+      bt.set(ref,{co:v.co,date:v.date,no:v.no,title:v.title,summary:v.summary,marquee:v.marquee||v.title,deadline:v.deadline,points:v.points.split("\n").map(s=>s.trim()).filter(Boolean),pages:imgs.length,createdAt:new Date().toISOString()});await bt.commit();
       box.remove();toast("已新增公文");loadCircs(true)}catch(e){ev.target.disabled=false;toast("儲存失敗："+(e&&e.code||e&&e.message||e))}}}
