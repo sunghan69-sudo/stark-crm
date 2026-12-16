@@ -1,17 +1,17 @@
 # Graph Report - stark-crm  (2026-12-16)
 
 ## Corpus Check
-- 29 files · ~17,763 words
+- 29 files · ~17,775 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 5 file(s) not represented in the graph (top: (none) 2, .rules 1, .gs 1)
 
 ## Summary
-- 649 nodes · 1155 edges · 32 communities (27 shown, 5 thin omitted)
-- Extraction: 94% EXTRACTED · 6% INFERRED · 0% AMBIGUOUS · INFERRED: 66 edges (avg confidence: 0.85)
+- 650 nodes · 1157 edges · 32 communities (27 shown, 5 thin omitted)
+- Extraction: 94% EXTRACTED · 6% INFERRED · 0% AMBIGUOUS · INFERRED: 67 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `cbc3197b`
+- Built from commit: `76279ad0`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -177,8 +177,8 @@ Cohesion: 0.50
 Nodes (5): carList(), carMasked(), carMonthOf(), carRocToNum(), vCars()
 
 ### Community 30 - "circPages"
-Cohesion: 0.50
-Nodes (4): circName(), circPages(), dlCirc(), openCirc()
+Cohesion: 0.40
+Nodes (5): circImgOk(), circName(), circPages(), dlCirc(), openCirc()
 
 ### Community 31 - "invMatch"
 Cohesion: 0.67
