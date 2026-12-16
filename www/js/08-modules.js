@@ -521,7 +521,7 @@ function vCirculars(){loadCircs();const all=CIRCS||[];
   const cos=[...new Set(all.map(x=>x.co))].sort((a,b)=>circCoRank(a)-circCoRank(b)||a.localeCompare(b));
   const list=all.filter(x=>(!CIRC_CO||x.co===CIRC_CO)&&(!CIRC_Q||[x.co,x.title,x.summary,x.no,(x.points||[]).join(" ")].join(" ").toLowerCase().includes(CIRC_Q.toLowerCase())));
   const today=new Date(Date.now()+(new Date().getTimezoneOffset()+480)*60000).toISOString().slice(0,10);
-  const card=x=>`<div class="card circ"><div class="circ-h"><span class="tag">${esc(x.co||"")}</span><span class="sub">${esc(circRoc(x.date))}${x.no?"・"+esc(x.no):""}</span>${x.deadline&&x.deadline>=today?`<span class="tag r">⏰ ${esc(circRoc(x.deadline))} 前</span>`:""}</div>
+  const card=x=>`<div class="card circ"><div class="circ-h"><span class="circ-co" style="color:${coColor(x.co)}">${coBadge(x.co,26)}<b>${esc(x.co||"")}</b></span><span class="sub circ-d">${esc(circRoc(x.date))}${x.no?"・"+esc(x.no):""}</span>${x.deadline&&x.deadline>=today?`<span class="tag r">⏰ ${esc(circRoc(x.deadline))} 前</span>`:""}</div>
     <div class="circ-t">${esc(x.title||"")}</div>${x.summary?`<div class="sub" style="margin:4px 0">${esc(x.summary)}</div>`:""}
     ${(x.points||[]).length?`<ul class="circ-p">${x.points.map(p=>`<li>${esc(p)}</li>`).join("")}</ul>`:""}
     <div class="row" style="gap:6px;margin-top:8px"><button class="btn sm" data-act="circView" data-id="${esc(x.id)}">👁 看公文（${+x.pages||1} 頁）</button><button class="btn sm" data-act="circDl" data-id="${esc(x.id)}">⬇ 下載</button>${S.isAdmin?`<button class="btn sm ghost" data-act="circDel" data-id="${esc(x.id)}">🗑 刪除</button>`:""}</div></div>`;
@@ -529,7 +529,7 @@ function vCirculars(){loadCircs();const all=CIRCS||[];
     <div class="row pact">${S.isAdmin?`<label class="btn pri">＋ 新增公文<input type="file" id="circFile" accept="image/*,application/pdf" multiple style="display:none"></label>`:""}</div></div>
     ${S.mode!=="cloud"?`<div class="empty">公文專區要登入雲端帳號才看得到</div>`:CIRC_ERR&&!all.length?`<div class="empty"><b>公文暫時讀不到</b><div class="sub">${esc(CIRC_ERR)}</div></div>`:`
     <div class="sbar"><span class="sbi">🔍</span><input class="inp search" id="circQ" placeholder="搜尋公司、主旨、文號…" value="${esc(CIRC_Q)}" autocomplete="off"></div>
-    <div class="chips hs"><button class="chip ${!CIRC_CO?"on":""}" data-act="circCo" data-v="">全部</button>${cos.map(c=>`<button class="chip ${CIRC_CO===c?"on":""}" data-act="circCo" data-v="${esc(c)}">${esc(c)}</button>`).join("")}</div>
+    <div class="chips hs"><button class="chip ${!CIRC_CO?"on":""}" data-act="circCo" data-v="">全部</button>${cos.map(c=>`<button class="chip ${CIRC_CO===c?"on":""}" data-act="circCo" data-v="${esc(c)}"><span class="circ-chip">${coBadge(c,16)}${esc(c)}</span></button>`).join("")}</div>
     ${list.length?`<div class="circs">${list.map(card).join("")}</div>`:`<div class="empty">${CIRCS?"沒有符合的公文":"讀取中…"}</div>`}`}`}
 async function circPages(id){if(CIRC_IMG[id])return CIRC_IMG[id];const fs=circFs();const x=(CIRCS||[]).find(c=>c.id===id);const n=Math.max(1,+(x&&x.pages)||1);
   const docs=await Promise.all(Array.from({length:n},(_,i)=>fs.collection("circularPages").doc(id+"_p"+(i+1)).get()));
