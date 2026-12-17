@@ -1,17 +1,17 @@
-# Graph Report - stark-crm  (2026-12-16)
+# Graph Report - stark-crm  (2026-12-17)
 
 ## Corpus Check
-- 29 files · ~17,874 words
+- 29 files · ~18,342 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 5 file(s) not represented in the graph (top: (none) 2, .rules 1, .gs 1)
 
 ## Summary
-- 652 nodes · 1160 edges · 32 communities (27 shown, 5 thin omitted)
+- 655 nodes · 1163 edges · 32 communities (27 shown, 5 thin omitted)
 - Extraction: 94% EXTRACTED · 6% INFERRED · 0% AMBIGUOUS · INFERRED: 65 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `ecba2ef1`
+- Built from commit: `2b020db4`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -86,7 +86,7 @@ Nodes (60): vAdmin(), cardText(), claimText(), FRAC_BONES, FRAC_DEG, fracSel(), 
 
 ### Community 3 - "04-client.js"
 Cohesion: 0.07
-Nodes (48): active(), isHead(), annuitySchedule(), applyId(), cathayOf(), commitM(), covAuto(), COVD (+40 more)
+Nodes (45): active(), isHead(), annuitySchedule(), applyId(), cathayOf(), commitM(), covAuto(), COVD (+37 more)
 
 ### Community 4 - "open"
 Cohesion: 0.20
@@ -121,8 +121,8 @@ Cohesion: 0.12
 Nodes (36): agoTxt(), baseName(), cleanProdName(), CO_MAP, coKey(), computeFromProduct(), COS_BASE, cosList() (+28 more)
 
 ### Community 16 - "01-core.js"
-Cohesion: 0.06
-Nodes (21): BANKS, CO_LOGO, CO_STYLE, copy(), COV, DEF_PROFILE, DEF_TPL, FREQ (+13 more)
+Cohesion: 0.05
+Nodes (23): BANKS, CO_LOGO, CO_STYLE, copy(), COV, DEF_PROFILE, DEF_TPL, FREQ (+15 more)
 
 ### Community 17 - "08-modules.js"
 Cohesion: 0.08
@@ -165,8 +165,8 @@ Cohesion: 0.19
 Nodes (15): canInv(), invCo(), invCoHead(), invCoTag(), invN(), invP(), invPolicy(), invPolTag() (+7 more)
 
 ### Community 27 - "openInvShareDialog"
-Cohesion: 0.36
-Nodes (11): b64e(), openInvShareDialog(), openShareDialog(), shareCard(), shareCode(), shareCodeMsg(), shareEncrypt(), shareHashKey() (+3 more)
+Cohesion: 0.27
+Nodes (14): b64e(), openInvShareDialog(), openShareDialog(), shareCard(), shareCat(), shareCode(), shareCodeMsg(), shareCounts() (+6 more)
 
 ### Community 28 - "loadCircs"
 Cohesion: 0.25
@@ -190,8 +190,8 @@ Nodes (3): invImport(), invMatch(), invMerge()
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `active()` connect `04-client.js` to `03-views.js`, `06-report.js`, `01-core.js`, `08-modules.js`, `pd`, `num`, `sheetHtml`?**
-  _High betweenness centrality (0.282) - this node is a cross-community bridge._
+- **Why does `active()` connect `04-client.js` to `03-views.js`, `06-report.js`, `01-core.js`, `08-modules.js`, `pd`, `num`, `sheetHtml`, `openInvShareDialog`?**
+  _High betweenness centrality (0.283) - this node is a cross-community bridge._
 - **Are the 22 inferred relationships involving `active()` (e.g. with `annualSum()` and `cov()`) actually correct?**
   _`active()` has 22 INFERRED edges - model-reasoned connections that need verification._
 - **Should `with` be split into smaller, more focused modules?**
