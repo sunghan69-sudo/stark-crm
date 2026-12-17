@@ -539,3 +539,56 @@ details.fold{align-self:start}details.fold>summary{list-style:none;cursor:pointe
 .circ-p{margin:6px 0 0 18px;padding:0;font-size:13.5px;line-height:1.55}.circ-p li{margin:2px 0}
 .fld{display:block;margin:0 0 10px}.fld>span{display:block;font-size:12.5px;color:var(--sub,#667);margin-bottom:3px}.fld .inp{width:100%;box-sizing:border-box}
 @media (max-width:640px){.circs{grid-template-columns:1fr}}
+
+/* ===== 2026-12-17 改版：和「產物保險業務管理系統」同一套外框（深藍側欄＋金色標記＋線條圖示；手機底部選單） ===== */
+:root{--pri:#1E2B44;--pri2:#2F4A75;--gold:#C9A45C;--navy2:#26365A}
+.svi{width:20px;height:20px;flex:none;display:block}
+.blogo{width:34px;height:34px;border-radius:9px;background:var(--gold);color:var(--pri);display:inline-flex;align-items:center;justify-content:center;flex:none}
+.blogo svg{width:21px;height:21px}
+.brand{display:flex;align-items:center;gap:10px}
+.btxt{min-width:0}
+.nav .ic{display:inline-flex;align-items:center;justify-content:center;width:22px}
+.nav a.on .ic,.navmore.act .navmb .ic{color:var(--gold)}
+.mtop{display:none}
+.tabbar{display:none}
+/* 總覽數字卡的圖示 */
+.kpi{position:relative}
+.kpi.kic-on{padding-right:58px}
+.kic{position:absolute;right:14px;top:50%;transform:translateY(-50%);width:38px;height:38px;border-radius:11px;display:flex;align-items:center;justify-content:center}
+.kic .svi{width:21px;height:21px}
+.kic-users{background:#E7F0FA;color:#2F6DB5}.kic-policy{background:#E6F4F1;color:#2A8C80}.kic-cash{background:#FBF3E3;color:#9A6B12}
+/* 電腦：左側深藍選單 */
+@media (min-width:901px){
+  .app{flex-direction:row}
+  .side{width:240px;height:100vh;flex-direction:column;align-items:stretch;position:sticky;top:0;padding:20px 14px;background:var(--pri);box-shadow:none;overflow-y:auto}
+  .brand{padding:0 4px 18px;margin:0;border-right:0;border-bottom:1px solid rgba(255,255,255,.1);white-space:normal}
+  .brand b{font-size:15px}
+  .nav{flex-direction:column;flex:none;overflow:visible;padding:14px 0;gap:2px}
+  .nav a,.navmb{font-size:15px;padding:10px 12px;border-radius:9px;white-space:normal;color:#C5CEDC;gap:12px}
+  .nav a:hover,.navmb:hover{background:rgba(255,255,255,.06);color:#fff}
+  .nav a.on{background:var(--navy2);color:#fff;font-weight:700;box-shadow:inset 3px 0 0 var(--gold);border-radius:9px}
+  .navmore.act .navmb{background:none;box-shadow:none;color:#fff}
+  .navsub{position:static!important;top:auto!important;left:auto!important;min-width:0;background:none;box-shadow:none;border-radius:0;padding:0 0 0 8px;margin:2px 0 6px 22px;border-left:2px solid rgba(255,255,255,.14)}
+  .navsub a{color:#C5CEDC!important;font-size:14px;padding:8px 10px}
+  .navsub a:hover{background:rgba(255,255,255,.06)!important;color:#fff!important}
+  .navsub a.on{background:var(--navy2)!important;color:#fff!important;box-shadow:inset 3px 0 0 var(--gold)!important}
+  .side .foot{margin:auto 0 0;padding:12px 6px 0;white-space:normal;max-width:none;overflow:visible}
+  .main{padding:28px 32px 60px}
+}
+/* 手機：頂部標題＋底部圖示選單，「選單」打開完整側欄 */
+@media (max-width:900px){
+  .mtop{display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:50;background:var(--pri);color:#fff;padding:10px 16px;padding-top:calc(10px + env(safe-area-inset-top,0px))}
+  .mtop b{font-size:16px;letter-spacing:.5px}
+  .mtop .blogo{width:30px;height:30px}.mtop .blogo svg{width:19px;height:19px}
+  .side{background:var(--pri)}
+  .nav a.on{background:var(--navy2);color:#fff;box-shadow:inset 3px 0 0 var(--gold)}
+  .navfab{display:none!important}
+  .tabbar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:57;background:#fff;border-top:1px solid var(--line);padding:4px 4px calc(4px + env(safe-area-inset-bottom,0px));box-shadow:0 -4px 16px rgba(30,43,68,.06)}
+  .tabbar a,.tabbar button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 2px;border:0;background:none;color:var(--muted);font-size:11px;text-decoration:none;font-family:inherit;border-radius:10px}
+  .tabbar .svi{width:22px;height:22px}
+  .tabbar .on{color:var(--pri);font-weight:700}.tabbar .on .svi{color:#2A8C80}
+  .main{padding-bottom:calc(90px + env(safe-area-inset-bottom,0px))}
+  .dfab{bottom:calc(76px + env(safe-area-inset-bottom,0px))}
+  body.gate .tabbar,body.nav-open .tabbar{display:none}
+}
+@media (max-width:800px){.kpi.kic-on{padding-right:10px}.kic{display:none}}

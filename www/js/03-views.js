@@ -7,13 +7,17 @@
 function render(){
   const nav=document.getElementById("nav");
   const pendN=S.isAdmin?(S.apps||[]).filter(a=>a.status==="pending"&&!(S.members||{})[a.uid]).length+(S.resets||[]).filter(a=>a.status==="pending").length:0;
-  const navA=v=>`<a href="#${v.id}" class="${S.view===v.id?"on":""}"><span class="ic">${v.ic}</span><span class="nlbl"><span class="nf">${v.n}</span><span class="ns">${v.s||v.n}</span></span>${v.id==="admin"&&pendN?`<span class="nbadge">${pendN}</span>`:""}</a>`;
+  const navA=v=>`<a href="#${v.id}" class="${S.view===v.id?"on":""}"><span class="ic">${svgIc(NAVIC[v.id])||v.ic}</span><span class="nlbl"><span class="nf">${v.n}</span><span class="ns">${v.s||v.n}</span></span>${v.id==="admin"&&pendN?`<span class="nbadge">${pendN}</span>`:""}</a>`;
   const navV=VIEWS.filter(v=>(v.id!=="admin"||S.isAdmin)&&(v.id!=="products"||canProd())&&(v.id!=="invrep"||canInv()));
   const navM=navV.filter(v=>v.more),navCur=navM.find(v=>v.id===S.view);
-  const navDD=navM.length?`<div class="navmore${navMoreOpen?" open":""}${navCur?" act":""}"><button type="button" class="navmb" data-navmore="1" aria-expanded="${navMoreOpen?"true":"false"}"><span class="ic">☰</span><span class="nlbl"><span class="nf">其他連結${navCur?"：<b>"+navCur.n+"</b>":""}</span><span class="ns">其他</span></span><span class="navcaret">▾</span></button><div class="navsub">${navM.map(navA).join("")}</div></div>`:"";
+  const navDD=navM.length?`<div class="navmore${navMoreOpen?" open":""}${navCur?" act":""}"><button type="button" class="navmb" data-navmore="1" aria-expanded="${navMoreOpen?"true":"false"}"><span class="ic">${svgIc("menu")}</span><span class="nlbl"><span class="nf">其他連結${navCur?"：<b>"+navCur.n+"</b>":""}</span><span class="ns">其他</span></span><span class="navcaret">▾</span></button><div class="navsub">${navM.map(navA).join("")}</div></div>`:"";
   const navI=navV.findIndex(v=>v.id==="setup");
   nav.innerHTML=navV.filter(v=>!v.more).map((v,i,a)=>(v.id==="setup"?navDD:"")+navA(v)).join("")+(navI<0?navDD:"");
   if(navMoreOpen)navMorePos();
+  /* 手機底部圖示選單：常用 4 個＋「選單」打開完整側欄 */
+  const tb=document.getElementById("tabbar");
+  if(tb){const tv=["dashboard","clients","cars","circulars"].map(id=>navV.find(v=>v.id===id)).filter(Boolean);
+    tb.innerHTML=tv.map(v=>`<a href="#${v.id}" class="${S.view===v.id?"on":""}">${svgIc(NAVIC[v.id])}<span>${v.s||v.n}</span></a>`).join("")+`<button type="button" data-navtoggle="1" class="${tv.some(v=>v.id===S.view)?"":"on"}">${svgIc("menu")}<span>選單</span></button>`}
   document.getElementById("brandSub").textContent=S.profile.agent?"Stark Insurance CRM｜"+S.profile.agent:"Stark Insurance CRM";
   const m=document.getElementById("main");
   document.body.classList.toggle("gate",S.mode==="setup"||S.mode==="login"||S.mode==="gate");
@@ -188,15 +192,15 @@ function vDash(){
     <div class="aact"><a class="btn sm" href="${esc(gcalUrl(s.c.name+"｜"+s.content,s.date,s.time,"方式："+s.type))}" target="_blank" rel="noopener">📅 加到 Google 日曆</a></div></div>`};
   const emptyTxt={up:"近 30 天沒有客戶保險年齡增齡",bd:"近 30 天沒有客戶生日",cal:"近 30 天沒有排定的行程（在客戶的服務紀錄填上日期＋時間就會出現在這裡）"}[cur[0]];
   const h=new Date().getHours();const greet=h<11?"早安":h<18?"午安":"晚安";
-  const kpi=(lab,val,sub,attrs,cls)=>`<a class="kpi ${cls||""}" ${attrs}><span>${lab}</span><b>${val}</b><small>${sub}</small></a>`;
+  const kpi=(lab,val,sub,attrs,cls,icn)=>`<a class="kpi ${cls||""}${icn?" kic-on":""}" ${attrs}>${icn?`<i class="kic kic-${icn}">${svgIc(icn)}</i>`:""}<span>${lab}</span><b>${val}</b><small>${sub}</small></a>`;
   const premTxt=prem>=1e8?(prem/1e8).toFixed(2)+"<em>億</em>":prem>=1e4?Math.round(prem/1e4).toLocaleString()+"<em>萬</em>":fmt(prem);
   return `${vMarquee()}${vProdMarquee()}${vTicker()}
   <div class="top dtop"><div><h1>總覽</h1><div class="sub">${ds(t)}｜${greet}，${esc(agentName())}</div></div>
     <div class="row dtb"><button class="btn" data-act="dSearch" title="搜尋客戶">🔍<span class="hide-m"> 搜尋客戶</span></button><button class="btn dq" data-act="tour" title="操作說明影片" aria-label="操作說明影片">?</button><button class="btn p hide-m" data-act="newClient">＋ 新增客戶</button></div></div>
   <div class="kpis">
-    ${kpi("客戶數",cs.length,`家庭 ${fams} 組`,`data-act="dGo" data-v="clients" data-f="all"`)}
-    ${kpi("有效保單",pols.length,`平均每人 ${(pols.length/Math.max(1,cs.length)).toFixed(1)} 張`,`data-act="dGo" data-v="clients" data-f="all"`)}
-    ${kpi("年化保費",premTxt,"全部有效保單",`data-act="dGo" data-v="clients" data-f="all"`)}
+    ${kpi("客戶數",cs.length,`家庭 ${fams} 組`,`data-act="dGo" data-v="clients" data-f="all"`,"","users")}
+    ${kpi("有效保單",pols.length,`平均每人 ${(pols.length/Math.max(1,cs.length)).toFixed(1)} 張`,`data-act="dGo" data-v="clients" data-f="all"`,"","policy")}
+    ${kpi("年化保費",premTxt,"全部有效保單",`data-act="dGo" data-v="clients" data-f="all"`,"","cash")}
   </div>
   <div class="dgrid">
     <div class="dcol">

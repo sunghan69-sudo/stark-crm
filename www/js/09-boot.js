@@ -69,6 +69,7 @@ window.addEventListener("resize",()=>{if(navMoreOpen&&window.matchMedia("(min-wi
 (function(){const fab=document.getElementById("navFab"),back=document.getElementById("navBack"),navEl=document.getElementById("nav");
   const close=()=>document.body.classList.remove("nav-open");
   if(fab)fab.addEventListener("click",()=>document.body.classList.toggle("nav-open"));
+  document.addEventListener("click",e=>{if(e.target.closest("[data-navtoggle]")){e.preventDefault();document.body.classList.toggle("nav-open")}});
   if(back)back.addEventListener("click",close);
   if(navEl)navEl.addEventListener("click",e=>{if(e.target.closest("a"))close()});
   window.addEventListener("hashchange",close);
