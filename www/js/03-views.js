@@ -12,7 +12,7 @@ function render(){
   const navM=navV.filter(v=>v.more),navCur=navM.find(v=>v.id===S.view);
   const navDD=navM.length?`<div class="navmore${navMoreOpen?" open":""}${navCur?" act":""}"><button type="button" class="navmb" data-navmore="1" aria-expanded="${navMoreOpen?"true":"false"}"><span class="ic">${svgIc("menu")}</span><span class="nlbl"><span class="nf">其他連結${navCur?"：<b>"+navCur.n+"</b>":""}</span><span class="ns">其他</span></span><span class="navcaret">▾</span></button><div class="navsub">${navM.map(navA).join("")}</div></div>`:"";
   const navI=navV.findIndex(v=>v.id==="setup");
-  nav.innerHTML=navV.filter(v=>!v.more).map((v,i,a)=>(v.id==="setup"?navDD:"")+navA(v)).join("")+(navI<0?navDD:"");
+  nav.innerHTML=navV.filter(v=>!v.more).map((v,i,a)=>(v.id==="setup"?navDD:"")+navA(v)).join("")+(navI<0?navDD:"")+(S.mode==="cloud"&&S.uid?`<button type="button" class="navout" data-act="logout" title="${esc(S.email||"")}"><span class="ic">${svgIc("logout")}</span><span class="nlbl"><span class="nf">登出</span><span class="ns">登出</span></span></button>`:"");
   if(navMoreOpen)navMorePos();
   /* 手機底部圖示選單：常用 4 個＋「選單」打開完整側欄 */
   const tb=document.getElementById("tabbar");

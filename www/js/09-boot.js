@@ -227,7 +227,7 @@ document.addEventListener("click",async e=>{
       S.authMode="reset";S.authErr="";S.rst={email:em};render();break}
     case "rstBack":S.authMode="";S.authErr="";S.rst=null;render();break;
     case "rstCancel":lsSet("stark-reset",null);S.rst=null;S.authErr="";render();break;
-    case "logout":await FB.auth.signOut();location.hash="dashboard";break;
+    case "logout":if(el.classList.contains("navout")&&!confirm("確定要登出嗎？"))break;await FB.auth.signOut();location.hash="dashboard";break;
     case "rstApprove":{const r=(S.resets||[]).find(x=>x.id===el.dataset.id);if(!r)break;const code=genCode();
       try{await FB.fs.collection("resetCodes").doc(r.id).set({code,at:new Date().toISOString()});await FB.fs.collection("resetRequests").doc(r.id).update({status:"approved",approvedAt:new Date().toISOString()});S.rcodes=S.rcodes||{};S.rcodes[r.id]=code;
         openText("重設密碼確認碼",`${r.name||""} 您好，您的「史塔克客戶管理系統」重設密碼申請已核准。\n請在 App 的「忘記密碼」畫面輸入確認碼：${code}\n輸入後系統會寄重設密碼信到 ${r.email}，請點信中連結設定新密碼。`,false)}catch(err){toast("操作失敗："+(err.code||err.message))}break}

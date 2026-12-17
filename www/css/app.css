@@ -592,3 +592,9 @@ details.fold{align-self:start}details.fold>summary{list-style:none;cursor:pointe
   body.gate .tabbar,body.nav-open .tabbar{display:none}
 }
 @media (max-width:800px){.kpi.kic-on{padding-right:10px}.kic{display:none}}
+
+/* 側欄「登出」（帳號管理下面） */
+.navout{display:flex;align-items:center;gap:12px;width:100%;border:0;background:none;color:#C5CEDC;font:inherit;font-weight:500;padding:10px 12px;border-radius:9px;cursor:pointer;text-align:left;margin-top:10px;border-top:1px solid rgba(255,255,255,.1);border-radius:0 0 9px 9px;padding-top:14px}
+.navout:hover{background:rgba(255,255,255,.06);color:#fff}
+.navout .ic{display:inline-flex;align-items:center;justify-content:center;width:22px}
+@media (max-width:900px){.navout{font-size:15px;padding:14px}}
