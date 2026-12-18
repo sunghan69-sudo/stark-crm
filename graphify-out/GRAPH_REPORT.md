@@ -1,17 +1,17 @@
-# Graph Report - stark-crm  (2026-12-17)
+# Graph Report - stark-crm  (2026-12-18)
 
 ## Corpus Check
-- 29 files · ~18,384 words
+- 29 files · ~18,413 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 5 file(s) not represented in the graph (top: (none) 2, .rules 1, .gs 1)
 
 ## Summary
-- 655 nodes · 1163 edges · 32 communities (27 shown, 5 thin omitted)
+- 658 nodes · 1168 edges · 32 communities (27 shown, 5 thin omitted)
 - Extraction: 94% EXTRACTED · 6% INFERRED · 0% AMBIGUOUS · INFERRED: 65 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `f6b28b22`
+- Built from commit: `bfc52ed1`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -85,8 +85,8 @@ Cohesion: 0.07
 Nodes (60): vAdmin(), cardText(), claimText(), FRAC_BONES, FRAC_DEG, fracSel(), households(), isoD() (+52 more)
 
 ### Community 3 - "04-client.js"
-Cohesion: 0.07
-Nodes (45): active(), isHead(), annuitySchedule(), applyId(), cathayOf(), commitM(), covAuto(), COVD (+37 more)
+Cohesion: 0.08
+Nodes (44): active(), annuitySchedule(), applyId(), cathayOf(), commitM(), covAuto(), COVD, COVD_PAGES (+36 more)
 
 ### Community 4 - "open"
 Cohesion: 0.20
@@ -126,7 +126,7 @@ Nodes (23): BANKS, CO_LOGO, CO_STYLE, copy(), COV, DEF_PROFILE, DEF_TPL, FREQ (+
 
 ### Community 17 - "08-modules.js"
 Cohesion: 0.08
-Nodes (31): auditWan(), CAR_FIELDS, carBlank(), carItemsText(), carMergeAsst(), carPlateKey(), carPullAsst(), carYmdToRoc() (+23 more)
+Nodes (32): auditWan(), CAR_CO_LOGO, CAR_FIELDS, carBlank(), carItemsText(), carMergeAsst(), carPlateKey(), carPullAsst() (+24 more)
 
 ### Community 18 - "07-import.js"
 Cohesion: 0.18
@@ -153,8 +153,8 @@ Cohesion: 0.28
 Nodes (9): coBadge(), coBadgeTxt(), coColor(), coLogo(), coName(), coShort(), esc(), parsePay() (+1 more)
 
 ### Community 24 - "famMembers"
-Cohesion: 0.67
-Nodes (3): famHead(), famMembers(), liveC()
+Cohesion: 0.50
+Nodes (4): famHead(), famMembers(), isHead(), liveC()
 
 ### Community 25 - "2026-12-15　系統關聯圖"
 Cohesion: 0.33
@@ -173,8 +173,8 @@ Cohesion: 0.25
 Nodes (11): circAdd(), circCoRank(), circFs(), circLive(), circRoc(), circShrink(), confirmBox(), delCirc() (+3 more)
 
 ### Community 29 - "vCars"
-Cohesion: 0.50
-Nodes (5): carList(), carMasked(), carMonthOf(), carRocToNum(), vCars()
+Cohesion: 0.33
+Nodes (7): carCoBadge(), carCoLogo(), carList(), carMasked(), carMonthOf(), carRocToNum(), vCars()
 
 ### Community 30 - "circPages"
 Cohesion: 0.40
@@ -191,7 +191,7 @@ Nodes (3): invImport(), invMatch(), invMerge()
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `active()` connect `04-client.js` to `03-views.js`, `06-report.js`, `01-core.js`, `08-modules.js`, `pd`, `num`, `sheetHtml`, `openInvShareDialog`?**
-  _High betweenness centrality (0.283) - this node is a cross-community bridge._
+  _High betweenness centrality (0.284) - this node is a cross-community bridge._
 - **Are the 22 inferred relationships involving `active()` (e.g. with `annualSum()` and `cov()`) actually correct?**
   _`active()` has 22 INFERRED edges - model-reasoned connections that need verification._
 - **Should `with` be split into smaller, more focused modules?**
