@@ -410,6 +410,11 @@ async function openInvShareDialog(cu){if(S.mode!=="cloud"){toast("分享功能�
 /* ========== 車險專區：每個帳號自己的產險續保名冊（依續保月份排序，可編輯；遮罩的 * 原樣保留待補） ========== */
 const CAR_FIELDS=[["name","姓名／名稱"],["idNo","身分證／統編"],["birth","生日（民國）"],["phone","行動電話"],["addr","通訊地址"],["kind","險別"],["company","投保公司"],["plate","車牌"],["brand","廠牌型式"],["carType","車種"],["cc","排氣量"],["mfg","製造年月"],["issueDate","原始發照"],["engineNo","引擎／車身號碼"],["cPolicy","強制險保單號"],["vPolicy","任意險／其他保單號"],["start","保險期間起"],["end","保險期間迄"],["total","總保費"]];
 let CARM=0,CARQ="";
+// 產險公司 LOGO（官網圖檔；兆豐、新光等官網禁止外站引用的只顯示文字；載不到時也退回文字）
+const CAR_CO_LOGO=[["國泰","https://www.cathay-ins.com.tw/cathayins/-/media/2f7d98209798464c893ea504e340fc36.svg"],["泰安","https://www.taian.com.tw/assets/images/logo.png"],["明台","https://www.msig-mingtai.com.tw/wp-content/themes/timber/assets/img/svg/logo.svg"],["富邦","https://www.fubon.com/insurance/images/logo.png"],["和泰","https://www.hotains.com.tw/_nuxt/img/logo.dcc63c7.png"]];
+function carCoLogo(n){n=String(n||"").trim();const m=n&&CAR_CO_LOGO.find(x=>n.includes(x[0]));return m?m[1]:""}
+function carCoBadge(n){n=String(n||"").trim();if(!n)return "";const u=carCoLogo(n);
+  return `<span class="carco" title="${esc(n)}" style="display:inline-flex;align-items:center;gap:6px;background:#fff;border:1px solid #e3e7ee;border-radius:8px;padding:3px 8px;height:30px;box-sizing:border-box">${u?`<img src="${esc(u)}" alt="${esc(n)}" loading="lazy" referrerpolicy="no-referrer" style="height:20px;max-width:96px;object-fit:contain" onerror="this.remove()">`:""}<span style="font-size:12px;color:#14365c;white-space:nowrap">${esc(n)}</span></span>`}
 function carMasked(c){return ["idNo","birth","phone","addr"].some(k=>String(c[k]||"").includes("*"))}
 function carRocToNum(s){const m=String(s||"").match(/(\d{2,3})\/(\d{1,2})\/(\d{1,2})/);return m?(+m[1]+1911)*10000+(+m[2])*100+(+m[3]):99999999}
 function carMonthOf(c){const m=+c.month;if(m>=1&&m<=12)return m;const x=String(c.end||c.start||"").match(/\/(\d{1,2})\//);return x?+x[1]:0}
@@ -422,7 +427,7 @@ function vCars(){const all=S.cars||[];const L=carList();const cnt={};all.forEach
   L.forEach(c=>{const m=carMonthOf(c);if(m!==cur){cur=m;html+=`<h3 style="margin:18px 0 8px">${m?m+" 月續保":"未分月"}</h3>`}
     const k=c.kind||"車險";html+=`<div class="card" style="padding:12px 14px;margin-bottom:8px;cursor:pointer" data-act="carEdit" data-id="${esc(c.id)}">
       <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><div><b style="font-size:16px">${esc(c.name||"（未填姓名）")}</b>　${c.plate?`<span class="tag">${esc(c.plate)}</span>`:""}<span class="tag ${k==="車險"?"":"o"}">${esc(k)}</span>${carMasked(c)?`<span class="tag y" title="有被遮罩（*）的欄位待補">含＊待補</span>`:""}${c.note&&/請確認/.test(c.note)?`<span class="tag r">請確認</span>`:""}</div>
-      <div><b>${(+c.total||0).toLocaleString()}</b> 元</div></div>
+      <div style="display:flex;align-items:center;gap:10px">${carCoBadge(c.company)}<div><b>${(+c.total||0).toLocaleString()}</b> 元</div></div></div>
       <div class="sub" style="margin-top:4px">${esc([c.brand,c.carType].filter(Boolean).join("・"))}${c.start||c.end?`　期間 ${esc(c.start||"")}～${esc(c.end||"")}`:""}</div>
       <div class="sub">${esc([c.phone,c.idNo,c.birth].filter(Boolean).join("　"))}</div></div>`});
   return `<div class="top"><div><h1>車險管理專區</h1><div class="sub">產險續保名冊，依續保月份排列；圖上被遮住的資料以「＊」保留，點卡片即可修正。</div></div>
