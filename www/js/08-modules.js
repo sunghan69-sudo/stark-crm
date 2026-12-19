@@ -472,9 +472,10 @@ function covItems(){if(!CHM)return [];
   const cars=(CHM.cars||[]).map(c=>({id:c.id,kind:"cars",k:"車險",name:c.name,sub:[c.plate,c.type].filter(Boolean).join("・"),due:c.due,done:!!c.done,premium:c.premium}));
   const pols=(CHM.pols||[]).map(c=>({id:c.id,kind:"policies",k:covCat(c),name:c.name,sub:[c.kind,c.target].filter(Boolean).join("・")||({住火:"住火",商火:"商火"}[covCat(c)]||"其他險"),due:c.due,done:!!c.done,premium:c.premium}));
   return [...cars,...pols].filter(x=>/^\d{4}-\d{2}-\d{2}$/.test(x.due||"")).map(x=>Object.assign(x,{left:covDays(x.due),rl:covRenewLeft(x.due)}))}
-async function covLoad(force){if(CHM_BUSY)return;if(!force&&CHM&&Date.now()-CHM_AT<120000)return;
-  if(S.mode!=="cloud"||typeof FB==="undefined"||!FB||!FB.auth.currentUser){CHM_ERR="請先登入雲端帳號";if(S.view==="cars"&&CARV==="home")render();return}
-  CHM_BUSY=true;CHM_AT=Date.now();
+async function covLoad(force){if(CHM_BUSY)return;if(!force&&CHM_AT&&Date.now()-CHM_AT<(CHM?120000:30000))return; // 成功快取 2 分鐘；失敗 30 秒後才自動重試，避免一直重抓
+  CHM_AT=Date.now();
+  if(S.mode!=="cloud"||typeof FB==="undefined"||!FB||!FB.auth.currentUser){if(CHM_ERR!=="請先登入雲端帳號"){CHM_ERR="請先登入雲端帳號";if(S.view==="cars"&&CARV==="home"&&!M)render()}return}
+  CHM_BUSY=true;
   try{const tk=await FB.auth.currentUser.getIdToken();
     const r=await fetch(ASST_API,{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+tk,"X-Stark-Crm":"1"},body:"{}"});
     const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||("連線失敗 "+r.status));
