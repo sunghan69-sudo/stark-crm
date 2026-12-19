@@ -1,7 +1,7 @@
 # Graph Report - stark-crm  (2026-12-19)
 
 ## Corpus Check
-- 29 files · ~18,805 words
+- 29 files · ~18,812 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 5 file(s) not represented in the graph (top: (none) 2, .rules 1, .gs 1)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `12db04d5`
+- Built from commit: `e00c6468`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
