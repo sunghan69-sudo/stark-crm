@@ -598,3 +598,32 @@ details.fold{align-self:start}details.fold>summary{list-style:none;cursor:pointe
 .navout:hover{background:rgba(255,255,255,.06);color:#fff}
 .navout .ic{display:inline-flex;align-items:center;justify-content:center;width:22px}
 @media (max-width:900px){.navout{font-size:15px;padding:14px}}
+/* 車險專區「總覽」（和產物保險業務管理系統首頁同版型） */
+.cotabs{display:inline-flex;background:var(--soft);border-radius:10px;padding:3px;margin-top:8px;gap:2px}
+.cotabs button{border:0;background:none;border-radius:8px;padding:5px 16px;font-size:14px;color:var(--muted);cursor:pointer;font-family:inherit}
+.cotabs button.on{background:#fff;color:var(--pri);font-weight:700;box-shadow:0 1px 3px rgba(15,23,42,.12)}
+.cokpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:14px}
+.cokpi{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;text-align:left;cursor:pointer;font-family:inherit;color:var(--ink)}
+.cokpi .v{font-size:26px;font-weight:900;color:var(--pri);line-height:1.2}.cokpi .l{font-size:13px;color:var(--muted)}
+.cokpi.warn{border-color:#ecd08a;background:#fffaf0}.cokpi.warn .v{color:#8c6a0c}
+.cokpi.bad{border-color:#f0b9b3;background:#fff5f4}.cokpi.bad .v{color:var(--bad)}
+.cogrid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:14px}
+.cogrid>div{display:flex;flex-direction:column;gap:14px;min-width:0}
+.coct{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px}
+.cobars{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:6px;align-items:end;height:160px}
+.cobar{display:flex;flex-direction:column;align-items:center;gap:4px;height:100%;justify-content:flex-end;background:none;border:0;padding:0;cursor:pointer;font-family:inherit;color:var(--ink);min-width:0}
+.cobar .v,.cobar .m{font-size:11px;color:var(--muted);white-space:nowrap}
+.cobar .col{width:100%;max-width:30px;border-radius:7px 7px 3px 3px;background:#E3E8EF;overflow:hidden;min-height:3px;display:flex;flex-direction:column-reverse}
+.cobar .col i{display:block;width:100%;flex:none}.cobar .col i.sd{background:#2F6DB5}.cobar .col i.so{background:#C4463C}.cobar .col i.sw{background:#3BA776}
+.cobar.now .col{box-shadow:0 0 0 2px var(--acc)}
+.colegend{display:flex;gap:14px;font-size:12px;color:var(--muted);margin-top:10px}
+.colegend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.colegend .lw::before{background:#3BA776}.colegend .ld::before{background:#2F6DB5}.colegend .lo::before{background:#C4463C}
+.coitem{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}.coitem:last-child{border-bottom:0}
+.cok{flex-shrink:0;font-size:12px;border-radius:7px;padding:3px 7px;background:var(--soft);color:var(--pri2);white-space:nowrap}
+.cok.k-住火{background:#fdeee2;color:#b45e1c}.cok.k-商火{background:#efe7fb;color:#6a3fb0}.cok.k-其他{background:#eef1f4;color:#55606e}
+.coquick{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.coqa{display:flex;align-items:center;gap:8px;border:1px solid var(--line);background:#fff;border-radius:10px;padding:10px 12px;font-size:14px;color:var(--ink);text-decoration:none;cursor:pointer;font-family:inherit;text-align:left}
+div.coqa{cursor:default}
+.comini{display:flex;gap:8px;padding:6px 0;font-size:14px}
+@media(max-width:900px){.cokpis{grid-template-columns:repeat(2,minmax(0,1fr))}.cogrid{grid-template-columns:minmax(0,1fr)}.cobars{gap:3px;height:130px}.cobar .m,.cobar .v{font-size:10px}}

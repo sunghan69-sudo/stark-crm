@@ -409,7 +409,8 @@ async function openInvShareDialog(cu){if(S.mode!=="cloud"){toast("分享功能�
 
 /* ========== 車險專區：每個帳號自己的產險續保名冊（依續保月份排序，可編輯；遮罩的 * 原樣保留待補） ========== */
 const CAR_FIELDS=[["name","姓名／名稱"],["idNo","身分證／統編"],["birth","生日（民國）"],["phone","行動電話"],["addr","通訊地址"],["kind","險別"],["company","投保公司"],["plate","車牌"],["brand","廠牌型式"],["carType","車種"],["cc","排氣量"],["mfg","製造年月"],["issueDate","原始發照"],["engineNo","引擎／車身號碼"],["cPolicy","強制險保單號"],["vPolicy","任意險／其他保單號"],["start","保險期間起"],["end","保險期間迄"],["total","總保費"]];
-let CARM=0,CARQ="";
+let CARM=0,CARQ="",CARV="home"; /* CARV：車險專區顯示「總覽」(home) 或「名冊」(list) */
+let CHM=null,CHM_AT=0,CHM_BUSY=false,CHM_ERR=""; /* 總覽資料：直接讀產物保險業務管理系統（車險管理助手）的同一份名冊 */
 // 產險公司 LOGO（官網圖檔；兆豐、新光等官網禁止外站引用的只顯示文字；載不到時也退回文字）
 const CAR_CO_LOGO=[["國泰","https://www.cathay-ins.com.tw/cathayins/-/media/2f7d98209798464c893ea504e340fc36.svg"],["泰安","https://www.taian.com.tw/assets/images/logo.png"],["明台","https://www.msig-mingtai.com.tw/wp-content/themes/timber/assets/img/svg/logo.svg"],["富邦","https://www.fubon.com/insurance/images/logo.png"],["和泰","https://www.hotains.com.tw/_nuxt/img/logo.dcc63c7.png"]];
 function carCoLogo(n){n=String(n||"").trim();const m=n&&CAR_CO_LOGO.find(x=>n.includes(x[0]));return m?m[1]:""}
@@ -420,7 +421,7 @@ function carRocToNum(s){const m=String(s||"").match(/(\d{2,3})\/(\d{1,2})\/(\d{1
 function carMonthOf(c){const m=+c.month;if(m>=1&&m<=12)return m;const x=String(c.end||c.start||"").match(/\/(\d{1,2})\//);return x?+x[1]:0}
 function carList(){const q=CARQ.trim().toLowerCase();return (S.cars||[]).filter(c=>(!CARM||carMonthOf(c)===CARM)&&(!q||[c.name,c.plate,c.phone,c.idNo,c.cPolicy,c.vPolicy,c.note].join(" ").toLowerCase().includes(q)))
   .sort((a,b)=>carMonthOf(a)-carMonthOf(b)||carRocToNum(a.end)%10000-carRocToNum(b.end)%10000||String(a.name).localeCompare(String(b.name),"zh-Hant"))}
-function vCars(){const all=S.cars||[];const L=carList();const cnt={};all.forEach(c=>{const m=carMonthOf(c);cnt[m]=(cnt[m]||0)+1});
+function vCars(){if(CARV==="home")return vCarHome();const all=S.cars||[];const L=carList();const cnt={};all.forEach(c=>{const m=carMonthOf(c);cnt[m]=(cnt[m]||0)+1});
   const sum=L.reduce((s,c)=>s+(+c.total||0),0),mk=L.filter(carMasked).length;
   const chips=`<div class="chips"><button class="chip ${!CARM?"on":""}" data-act="carM" data-v="0">全部 ${all.length}</button>${Array.from({length:12},(_,i)=>i+1).map(m=>`<button class="chip ${CARM===m?"on":""}" data-act="carM" data-v="${m}">${m}月 ${cnt[m]||0}</button>`).join("")}</div>`;
   let cur=-1,html="";
@@ -430,7 +431,7 @@ function vCars(){const all=S.cars||[];const L=carList();const cnt={};all.forEach
       <div style="display:flex;align-items:center;gap:10px">${carCoBadge(c.company)}<div><b>${(+c.total||0).toLocaleString()}</b> 元</div></div></div>
       <div class="sub" style="margin-top:4px">${esc([c.brand,c.carType].filter(Boolean).join("・"))}${c.start||c.end?`　期間 ${esc(c.start||"")}～${esc(c.end||"")}`:""}</div>
       <div class="sub">${esc([c.phone,c.idNo,c.birth].filter(Boolean).join("　"))}</div></div>`});
-  return `<div class="top"><div><h1>車險管理專區</h1><div class="sub">產險續保名冊，依續保月份排列；圖上被遮住的資料以「＊」保留，點卡片即可修正。</div></div>
+  return `<div class="top"><div><h1>車險管理專區</h1><div class="sub">產險續保名冊，依續保月份排列；圖上被遮住的資料以「＊」保留，點卡片即可修正。</div>${carTabs()}</div>
     <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-act="carPull" title="把 LINE 車險管理助手的車險名冊和客戶資料帶進來">🔄 從車險管理助手更新</button><button class="btn p" data-act="carNew">＋ 新增</button></div></div>
     ${chips}<input class="inp" id="carQ" placeholder="搜尋姓名、車牌、電話、保單號…" value="${esc(CARQ)}" style="max-width:420px">
     <div class="sub" style="margin:10px 0">共 ${L.length} 筆，保費合計 ${sum.toLocaleString()} 元${mk?`，其中 ${mk} 筆含＊待補`:""}</div>
@@ -458,6 +459,72 @@ function openCar(id){const c0=(S.cars||[]).find(x=>x.id===id);const c=c0?clone(c
     if(!c.total&&c.items.length)c.total=c.items.reduce((s,i)=>s+i.p,0);
     c.type="carpolicy";c.updated=Date.now();const i=(S.cars||[]).findIndex(x=>x.id===c.id);S.cars=S.cars||[];if(i>=0)S.cars[i]=c;else S.cars.push(c);
     box.remove();render();await writeDoc(c.id,clone(c));toast("已儲存")}}
+
+/* ========== 車險專區「總覽」：和產物保險業務管理系統首頁同一份資料、同樣的算法（車險＋住火／商火／其他險） ========== */
+function carTabs(){return `<div class="cotabs"><button class="${CARV==="home"?"on":""}" data-act="carV" data-v="home">總覽</button><button class="${CARV==="list"?"on":""}" data-act="carV" data-v="list">名冊</button></div>`}
+function covToday(){return new Date(Date.now()+8*3600e3).toISOString().slice(0,10)}
+function covDays(due){return Math.round((Date.parse(due)-Date.parse(covToday()))/864e5)}
+// 續保天數：和產物保險業務管理系統 renewLeft 相同（保單常存續保後的新到期日，用今年這個月日算）
+function covRenewLeft(due){const act=covDays(due);if(act<0)return act;const t=covToday(),y=+t.slice(0,4),md=String(due).slice(5).replace("02-29","02-28");
+  let d=`${y}-${md}`;if(md.slice(0,2)!==t.slice(5,7)&&d<t)d=`${y+1}-${md}`;return Math.min(act,covDays(d))}
+function covCat(x){return x.cat==="住火"||x.cat==="商火"?x.cat:"其他"}
+function covItems(){if(!CHM)return [];
+  const cars=(CHM.cars||[]).map(c=>({id:c.id,kind:"cars",k:"車險",name:c.name,sub:[c.plate,c.type].filter(Boolean).join("・"),due:c.due,done:!!c.done,premium:c.premium}));
+  const pols=(CHM.pols||[]).map(c=>({id:c.id,kind:"policies",k:covCat(c),name:c.name,sub:[c.kind,c.target].filter(Boolean).join("・")||({住火:"住火",商火:"商火"}[covCat(c)]||"其他險"),due:c.due,done:!!c.done,premium:c.premium}));
+  return [...cars,...pols].filter(x=>/^\d{4}-\d{2}-\d{2}$/.test(x.due||"")).map(x=>Object.assign(x,{left:covDays(x.due),rl:covRenewLeft(x.due)}))}
+async function covLoad(force){if(CHM_BUSY)return;if(!force&&CHM&&Date.now()-CHM_AT<120000)return;
+  if(S.mode!=="cloud"||typeof FB==="undefined"||!FB||!FB.auth.currentUser){CHM_ERR="請先登入雲端帳號";if(S.view==="cars"&&CARV==="home")render();return}
+  CHM_BUSY=true;CHM_AT=Date.now();
+  try{const tk=await FB.auth.currentUser.getIdToken();
+    const r=await fetch(ASST_API,{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+tk,"X-Stark-Crm":"1"},body:"{}"});
+    const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||("連線失敗 "+r.status));
+    CHM={cars:j.cars||[],pols:j.pols||[],todos:j.todos||[],clients:j.clients||[]};CHM_ERR=""}
+  catch(e){CHM_ERR=String(e&&e.message||e)}
+  finally{CHM_BUSY=false;if(S.view==="cars"&&CARV==="home"&&!M)render()}}
+async function covDone(btn,kind,id,name){if(!confirm(`確定「${name}」已完成續保？`))return;btn.disabled=true;
+  try{const tk=await FB.auth.currentUser.getIdToken();
+    const r=await fetch(ASST_API,{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+tk,"X-Stark-Crm":"1"},body:JSON.stringify({op:"done",kind,id,done:true})});
+    const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||("連線失敗 "+r.status));
+    toast("已標記完成（產物保險業務管理系統同步更新）");await covLoad(true)}
+  catch(e){btn.disabled=false;toast("標記失敗："+(e.message||e))}}
+function covTag(rl){return rl<0?`<span class="tag r">過期 ${-rl} 天</span>`:rl===0?`<span class="tag r">今天到期</span>`:rl<=7?`<span class="tag y">剩 ${rl} 天</span>`:`<span class="tag">剩 ${rl} 天</span>`}
+function vCarHome(){covLoad();
+  const head=`<div class="top"><div><h1>車險管理專區</h1><div class="sub">總覽：和產物保險業務管理系統同一份資料，兩邊數字一致</div>${carTabs()}</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-act="covRefresh">↻ 重新整理</button><a class="btn" href="https://stark-assistant-112f6.web.app/?app=1" target="_blank" rel="noopener">開啟產物保險業務管理系統</a></div></div>`;
+  if(!CHM)return head+(CHM_ERR?`<div class="empty"><b>讀不到總覽資料</b>${esc(CHM_ERR)}</div>`:`<div class="empty"><b>讀取中…</b></div>`);
+  const items=covItems(),today=covToday(),ym=today.slice(0,7),fmt=n=>Math.round(n).toLocaleString("zh-TW");
+  const nextY=(+ym.slice(0,4)+1)+ym.slice(4),ymUse=items.some(x=>x.due.startsWith(ym))?ym:nextY;
+  const thisM=items.filter(x=>x.due.startsWith(ymUse));
+  const soon=items.filter(x=>!x.done&&x.rl>=0&&x.rl<=7).length,over=items.filter(x=>!x.done&&x.rl<0).length;
+  const amt=thisM.filter(x=>x.done).reduce((s,x)=>s+(Number(x.premium)||0),0);
+  const wd="日一二三四五六"[new Date(Date.now()+8*3600e3).getUTCDay()];
+  const cm=+ym.slice(5,7);
+  const by=Array.from({length:12},(_,i)=>{const m=((cm-1+i)%12)+1,mm=String(m).padStart(2,"0");const a=items.filter(x=>x.due.slice(5,7)===mm);
+    const done=a.filter(x=>x.done).length,ov=a.filter(x=>!x.done&&x.rl<0).length;return {m,n:a.length,done,over:ov,wait:a.length-done-ov}});
+  const max=Math.max(1,...by.map(b=>b.n)),pct=(v,n)=>n?Math.round(v/n*100):0;
+  const bars=by.map((b,i)=>`<button class="cobar${i===0?" now":""}" data-act="covMonth" data-v="${b.m}" title="${b.m} 月續保 ${b.n} 件：已續保 ${b.done}、到期未續保 ${b.over}、未到期 ${b.wait}"><span class="v">${b.n||""}</span><span class="col" style="height:${Math.max(3,Math.round(b.n/max*100))}%">${b.done?`<i class="sd" style="height:${pct(b.done,b.n)}%"></i>`:""}${b.over?`<i class="so" style="height:${pct(b.over,b.n)}%"></i>`:""}${b.wait?`<i class="sw" style="height:${pct(b.wait,b.n)}%"></i>`:""}</span><span class="m">${b.m}月</span></button>`).join("");
+  const up=items.filter(x=>!x.done&&x.rl<=30).sort((a,b)=>a.rl-b.rl).slice(0,8);
+  const upHtml=up.length?up.map(x=>`<div class="coitem"><span class="cok k-${x.k}">${x.k==="其他"?"其他":x.k}</span><div style="flex:1;min-width:0"><b>${esc(x.name)}</b><div class="sub">${esc(x.sub)}・${esc(x.due.replace(/-/g,"/"))}</div></div>${covTag(x.rl)}<button class="btn" style="padding:5px 10px" data-act="covDone" data-kind="${x.kind}" data-id="${esc(x.id)}" data-n="${esc(x.name)}" title="標記已完成續保">✓</button></div>`).join(""):`<div class="sub" style="padding:14px 0">30 天內沒有要續保的保單</div>`;
+  const todos=(CHM.todos||[]).filter(t=>!t.done).sort((a,b)=>(a.due||"9999").localeCompare(b.due||"9999")||(a.time||"").localeCompare(b.time||"")).slice(0,5);
+  const todoHtml=todos.length?todos.map(t=>`<div class="comini">☑︎ <div>${esc(t.content)}<div class="sub">${esc(t.due?t.due.replace(/-/g,"/"):"未定日期")} ${esc(t.time||"")}</div></div></div>`).join(""):`<div class="sub">沒有待辦</div>`;
+  const bdl=b=>{if(!b.month||!b.day)return 1e9;const t=today,y=+t.slice(0,4),md=`${String(b.month).padStart(2,"0")}-${String(b.day).padStart(2,"0")}`;let d=`${y}-${md}`;if(d<t)d=`${y+1}-${md}`;return covDays(d)};
+  const bd=(CHM.clients||[]).map(b=>Object.assign({},b,{l:bdl(b)})).filter(b=>b.l<=30).sort((a,b)=>a.l-b.l).slice(0,5);
+  const bdHtml=bd.length?bd.map(b=>`<div class="comini">🎂 <div>${esc(b.name)}<div class="sub">${b.month}/${b.day}${b.l===0?"・今天":"・"+b.l+" 天後"}</div></div></div>`).join(""):`<div class="sub">30 天內沒有客戶生日</div>`;
+  const cnt=k=>k==="車險"?(CHM.cars||[]).length:(CHM.pols||[]).filter(x=>covCat(x)===k).length;
+  const kpi=(cls,n,l,act,v)=>`<button class="cokpi ${cls}" data-act="${act}"${v!=null?` data-v="${v}"`:""}><div class="v">${n}</div><div class="l">${l}</div></button>`;
+  return head+`<div class="sub" style="margin:-4px 0 12px">${today.replace(/-/g,"/")}（${wd}）${CHM_BUSY?"・更新中…":""}${CHM_ERR?`・<span style="color:var(--bad)">${esc(CHM_ERR)}</span>`:""}</div>
+    <div class="cokpis">${kpi("",thisM.length,`本月到期・已完成 ${thisM.filter(x=>x.done).length}`,"covMonth",+ymUse.slice(5,7))}${kpi(soon?"warn":"",soon,"7 天內到期","covList")}${kpi(over?"bad":"",over,"已過期未完成","covList")}${kpi("",fmt(amt),"本月已續保（元）","covMonth",+ymUse.slice(5,7))}</div>
+    <div class="cogrid"><div>
+      <div class="card"><div class="coct"><b>每月續保件數</b><span class="sub">點月份看名冊</span></div><div class="cobars">${bars}</div><div class="colegend"><span class="lw">未到期</span><span class="ld">已續保</span><span class="lo">到期未續保</span></div></div>
+      <div class="card"><div class="coct"><b>30 天內待續保</b><button class="btn" style="padding:5px 10px" data-act="covList">看全部 →</button></div>${upHtml}</div>
+    </div><div>
+      <div class="card"><div class="coct"><b>名冊</b></div><div class="coquick">${["車險","住火","商火","其他"].map(k=>`<div class="coqa"><span class="cok k-${k}">${k==="其他"?"其他險":k}</span><b>${cnt(k)}</b> 筆</div>`).join("")}</div></div>
+      <div class="card"><div class="coct"><b>快速操作</b></div><div class="coquick">
+        <button class="coqa" data-act="carNew">＋ 新增車險</button><button class="coqa" data-act="carPull">🔄 從車險管理助手更新</button>
+        <button class="coqa" data-act="covList">📋 車險名冊</button><a class="coqa" href="https://stark-assistant-112f6.web.app/?app=1" target="_blank" rel="noopener">↗ 產物保險業務管理系統</a></div></div>
+      <div class="card"><div class="coct"><b>待辦</b></div>${todoHtml}</div>
+      <div class="card"><div class="coct"><b>30 天內客戶生日</b></div>${bdHtml}</div>
+    </div></div>`}
 
 /* ========== 車險專區：從 LINE 車險管理助手更新（以 CRM 登入身分讀取綁定這個帳號的車險名冊與客戶） ========== */
 const ASST_API="https://asia-east1-stark-crm-112f6.cloudfunctions.net/assistantApi";

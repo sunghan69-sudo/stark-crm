@@ -81,6 +81,11 @@ document.addEventListener("click",async e=>{
   switch(a){
     case "newClient":openClient(null);break;
     case "carM":CARM=+el.dataset.v||0;render();break;
+    case "carV":CARV=el.dataset.v==="list"?"list":"home";render();break;
+    case "covRefresh":covLoad(true);render();break;
+    case "covMonth":CARV="list";CARM=+el.dataset.v||0;render();break;
+    case "covList":CARV="list";CARM=0;render();break;
+    case "covDone":covDone(el,el.dataset.kind,el.dataset.id,el.dataset.n);break;
     case "carEdit":openCar(el.dataset.id);break;
     case "carNew":openCar(null);break;
     case "circCo":CIRC_CO=el.dataset.v||"";render();break;
