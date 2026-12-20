@@ -14,6 +14,18 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/members/$(uid)).data.active == true;
     }
 
+    // ===== 史塔克發文平台（stark-poster）=====
+    // 跟 CRM 共用 Firebase 專案但資料分開；只有管理員能用，權杖（posterSecrets）前端完全碰不到
+    match /posterPosts/{id} {
+      allow read, delete: if isAdmin() && request.auth.token.email_verified == true;
+      allow create, update: if isAdmin() && request.auth.token.email_verified == true
+        && request.resource.data.status == 'scheduled';
+    }
+    match /posterConfig/{id} {
+      allow read: if isAdmin() && request.auth.token.email_verified == true;
+    }
+    // ===== 史塔克發文平台 結束 =====
+
     // ===== LINE 對話整理（stark-line）=====
     // 本站跟 CRM 互不隸屬：只認管理員和本站核准名單（lineMembers），CRM 會員沒有自動權限。
     // 因為暫時共用同一個 Firebase 專案，這一段要放進專案的 Firestore 規則裡（match /databases/{database}/documents { ... } 之內）。
