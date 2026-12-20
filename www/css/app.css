@@ -627,3 +627,9 @@ details.fold{align-self:start}details.fold>summary{list-style:none;cursor:pointe
 div.coqa{cursor:default}
 .comini{display:flex;gap:8px;padding:6px 0;font-size:14px}
 @media(max-width:900px){.cokpis{grid-template-columns:repeat(2,minmax(0,1fr))}.cogrid{grid-template-columns:minmax(0,1fr)}.cobars{gap:3px;height:130px}.cobar .m,.cobar .v{font-size:10px}}
+
+/* 手機：彈窗打開時收起底部圖示選單，避免蓋住「儲存保單」等按鈕；彈窗底部留安全區空間 */
+@media (max-width:900px){
+  body:has(.mask) .tabbar{display:none}
+  .mask.drawer>.modal{padding-bottom:calc(24px + env(safe-area-inset-bottom,0px))}
+}
