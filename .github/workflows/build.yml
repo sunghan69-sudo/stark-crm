@@ -16,7 +16,15 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       app: ${{ steps.f.outputs.app }}
+      key: ${{ steps.k.outputs.key }}
     steps:
+      - id: k
+        name: 檢查 APK 私密簽章金鑰是否已設定
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+        run: |
+          if [ -n "$KS_B64" ] && [ -n "$KS_PASS" ]; then echo "key=true" >> $GITHUB_OUTPUT; else echo "key=false" >> $GITHUB_OUTPUT; echo "::warning::還沒設定 ANDROID_KEYSTORE_B64／ANDROID_KEYSTORE_PASS，這次只部署網頁版、不編 APK"; fi
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
@@ -28,12 +36,12 @@ jobs:
           if [ -z "$BEFORE" ] || ! git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then BEFORE="HEAD~1"; fi
           FILES=$(git diff --name-only "$BEFORE" HEAD || true)
           echo "$FILES"
-          if echo "$FILES" | grep -Eq '^(www/index\.html|www/js/|www/css/|www/sw\.js|www/app-update\.js|www/firebase-config\.js|www/manifest\.webmanifest|www/bridge\.html|www/vendor/|www/calc/|www/icons/|www/media/|assets/|capacitor\.config\.json|package\.json|keystore/|\.github/workflows/build\.yml)'; then echo "app=true" >> $GITHUB_OUTPUT; else echo "app=false" >> $GITHUB_OUTPUT; fi
+          if echo "$FILES" | grep -Eq '^(www/index\.html|www/js/|www/css/|www/sw\.js|www/app-update\.js|www/firebase-config\.js|www/manifest\.webmanifest|www/bridge\.html|www/vendor/|www/calc/|www/icons/|www/media/|assets/|capacitor\.config\.json|package\.json|\.github/workflows/build\.yml)'; then echo "app=true" >> $GITHUB_OUTPUT; else echo "app=false" >> $GITHUB_OUTPUT; fi
 
   android:
     name: 編譯 APK
     needs: changes
-    if: needs.changes.outputs.app == 'true'
+    if: needs.changes.outputs.app == 'true' && needs.changes.outputs.key == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -57,15 +65,22 @@ jobs:
           grep -E "versionCode|versionName" android/app/build.gradle
       - name: 寫入 App 版號（供 App 內檢查新版本）
         run: echo "window.STARK_BUILD=${{ github.run_number }};" > www/app-version.js
-      - name: 使用固定簽章（之後更新可直接覆蓋安裝）
-        run: mkdir -p ~/.android && cp keystore/debug.keystore ~/.android/debug.keystore
-      - name: 同步網頁檔並編譯
+      - name: 同步網頁檔並編譯（正式版，不可除錯）
         run: |
           rm -rf www/proposals/files www/proposals/models
           npx cap sync android
-          cd android && chmod +x gradlew && ./gradlew assembleDebug --no-daemon
-      - name: 整理 APK
-        run: cp android/app/build/outputs/apk/debug/app-debug.apk StarkCRM.apk
+          cd android && chmod +x gradlew && ./gradlew assembleRelease --no-daemon
+      - name: 用私密金鑰簽章（金鑰只存在 GitHub Secrets）
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+        run: |
+          trap 'rm -f "$RUNNER_TEMP/release.jks" "$RUNNER_TEMP/aligned.apk"' EXIT
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          "$BT/zipalign" -p -f 4 android/app/build/outputs/apk/release/app-release-unsigned.apk "$RUNNER_TEMP/aligned.apk"
+          "$BT/apksigner" sign --ks "$RUNNER_TEMP/release.jks" --ks-key-alias stark --ks-pass env:KS_PASS --key-pass env:KS_PASS --out StarkCRM.apk "$RUNNER_TEMP/aligned.apk"
+          "$BT/apksigner" verify --print-certs StarkCRM.apk | grep -i "SHA-256"
       - uses: actions/upload-artifact@v4
         with:
           name: StarkCRM-apk
@@ -75,7 +90,7 @@ jobs:
         with:
           tag_name: v1.0.${{ github.run_number }}
           name: 史塔克CRM v1.0.${{ github.run_number }}
-          body: 下載 StarkCRM.apk 到 Android 手機安裝即可。更新版本直接覆蓋安裝，資料在雲端不會不見。
+          body: 下載 StarkCRM.apk 到 Android 手機安裝即可。資料在雲端不會不見。（2026-12 起換了新的私密簽章：裝過舊版的人請先解除安裝舊版，再裝這一版。）
           files: StarkCRM.apk
           make_latest: true
 

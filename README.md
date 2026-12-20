@@ -71,7 +71,6 @@ www/                    網頁與 App 共用的程式（網頁版直接部署這
 assets/                 產生 Android 圖示用的原始圖
 capacitor.config.json   Android App 設定（套件名稱 com.stark.insurancecrm）
 firestore.rules         Firestore 安全規則
-keystore/debug.keystore 固定 App 簽章，讓更新可以直接覆蓋安裝
 .github/workflows/      自動編譯 APK、部署網頁版
 ```
 
