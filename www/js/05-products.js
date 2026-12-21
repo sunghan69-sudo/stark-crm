@@ -251,14 +251,15 @@ async function libCheck(manual){const u=S.uid;LIB.err="";
   libBar();if(!M&&S.view==="products")render()}
 /* 只有管理員按下「同意」才會執行 */
 async function libUpdate(full){if(!S.isAdmin||LIB.busy)return;const u=S.uid;LIB.busy="更新中，請不要關閉…";LIB.mid=[];LIB.err="";libBar();let read=0;
-  try{const meta=LIB.meta;let base=null,since=0;
+  /* 先等尚未送達的新增／刪除寫完，避免剛刪除的商品又被讀回來 */
+  try{await Promise.race([Promise.all(Object.values(writeQ)),new Promise(ok=>setTimeout(ok,10000))]);const meta=LIB.meta;let base=null,since=0;
     if(!full){if(S.libReady&&(!meta||meta.at===LIB.at)){base=S.sharedProducts;since=LIB.sync}else if(meta){base=await packRead(meta);read+=meta.parts;since=meta.sync}}
     const q=base?pcol().where("updated",">",Math.max(0,since-LIB_OVERLAP)):pcol();const snap=await q.get({source:"server"});read+=Math.max(1,snap.docs.length);if(S.uid!==u)return;
     const got=snap.docs.map(d=>Object.assign({},d.data(),{id:d.id}));
     const m={};(base||[]).forEach(x=>m[x.id]=x);LIB.del.forEach(id=>delete m[id]);got.forEach(x=>m[x.id]=x);
     const list=Object.values(m).sort((a,b)=>a.id<b.id?-1:1);if(!list.length)throw new Error("讀不到任何商品，已保留原本的商品庫");
     LIB.sync=Math.max(since,libMax(got));libApply(list);const mid=LIB.mid;LIB.mid=[];mid.forEach(x=>libLocal(x[0],x[1]));if(mid.length)mergeProducts();await libSave();
-    try{LIB.meta=await packWrite(list,LIB.sync,meta);LIB.at=LIB.meta.at;LIB.need=mid.length?"delta":"";if(!mid.length)LIB.del=[];await libSave();toast(`商品庫已更新並發佈（${list.length} 項，讀取 ${read} 次）`)}
+    try{LIB.meta=await packWrite(list,LIB.sync,meta);LIB.at=LIB.meta.at;const more=mid.length||LIB.mid.length;LIB.need=more?"delta":"";if(!more)LIB.del=[];await libSave();toast(`商品庫已更新並發佈（${list.length} 項，讀取 ${read} 次）`)}
     catch(e){LIB.err="你的商品庫已更新，但發佈給其他帳號失敗："+(e.code||e.message)}
     migrateProducts();
   }catch(e){LIB.err="商品庫更新失敗："+(e.code||e.message)}finally{LIB.busy="";libBar();if(!M&&S.loaded)render()}}
@@ -274,7 +275,7 @@ function askBox(html,okText,onOk){const box=document.createElement("div");box.in
   document.getElementById("modalRoot").appendChild(box);box.querySelector("[data-n]").onclick=()=>box.remove();box.querySelector("[data-y]").onclick=async e=>{e.target.disabled=true;if(await onOk(box)===false)e.target.disabled=false;else box.remove()}}
 /* ========== 報修：其他帳號回報問題，管理員在帳號管理頁處理 ========== */
 function repairBox(){askBox(`<b>🛠 報修</b><div class="sub" style="margin:6px 0 10px">請寫下遇到的問題，會直接送給管理員。請不要填客戶個資。</div><textarea class="inp" rows="5" maxlength="500" placeholder="例：某張保單的商品對不到、保障金額怪怪的"></textarea>`,"送出報修",async box=>{const t=box.querySelector("textarea").value.trim();if(!t){toast("請先寫下問題");return false}
-  try{await FB.fs.collection("repairs").doc().set({uid:S.uid,email:S.email||"",name:String((S.profile&&S.profile.agent)||"").slice(0,50),text:t,page:S.view||"",status:"open",createdAt:Date.now()});toast("報修已送出，管理員會處理")}catch(e){toast("報修送出失敗："+(e.code||e.message));return false}})}
+  try{await FB.fs.collection("repairs").doc().set({uid:S.uid,email:S.email||"",name:String((S.profile&&S.profile.agent)||"").slice(0,50),text:t,page:String(S.view||"").slice(0,30),status:"open",createdAt:Date.now()});toast("報修已送出，管理員會處理")}catch(e){toast("報修送出失敗："+(e.code||e.message));return false}})}
 let repUnsub=null;function watchRepairs(){if(repUnsub)repUnsub();repUnsub=FB.fs.collection("repairs").where("status","==","open").limit(50).onSnapshot(s=>{const n=(S.repairs||[]).length;S.repairs=s.docs.map(d=>Object.assign({},d.data(),{id:d.id})).sort((a,b)=>b.createdAt-a.createdAt);if(S.repairs.length>n)toast(`🛠 有 ${S.repairs.length} 件報修待處理`);if(!M&&S.loaded)render()},e=>console.warn("repairs",e.code))}
 function vRepairs(){const l=S.repairs||[];return `<h2 style="margin:22px 0 8px">🛠 報修</h2><div class="card"><div class="pwrap"><table class="tbl"><thead><tr><th>帳號</th><th>問題</th><th>時間</th><th></th></tr></thead><tbody>${l.length?l.map(r=>`<tr><td><b>${esc(r.name||"")}</b><div class="sub">${esc(r.email||"")}</div></td><td style="white-space:pre-wrap">${esc(r.text||"")}</td><td class="sub">${esc(new Date(r.createdAt).toLocaleString("zh-TW",{hour12:false}))}</td><td><button class="btn sm" data-act="repDone" data-id="${esc(r.id)}">標記已處理</button></td></tr>`).join(""):`<tr><td colspan="4" class="empty">目前沒有報修</td></tr>`}</tbody></table></div></div>`}
 async function libAction(a,el){
