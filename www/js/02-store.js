@@ -26,10 +26,12 @@ function writeProd(id,data){if(S.mode!=="cloud"){lsSave();return Promise.resolve
   const ref=S.sharedOK&&S.isAdmin?pcol().doc(id):col().doc(id);const run=()=>(data?ref.set(data):ref.delete()).catch(e=>{toast("商品儲存失敗："+(e&&e.message||e))});
   writeQ["p:"+id]=(writeQ["p:"+id]||Promise.resolve()).then(run,run);return writeQ["p:"+id]}
 let needT=null,needSig="";
-function reportNeeds(force){if(S.mode!=="cloud"||S.isAdmin||!S.uid)return;clearTimeout(needT);const go=()=>{try{
-  const items=missingProducts().map(x=>({co:x.co,code:x.code||"",name:x.name,full:x.full,n:x.clients.size}));const reqs=(S.termReqKeys||[]);const sig=JSON.stringify([items,reqs]);if(!force&&sig===needSig)return;needSig=sig;
-  FB.fs.collection("prodNeeds").doc(S.uid).set({email:S.email||"",name:(S.profile&&S.profile.agent)||"",items,reqs,updated:Date.now()}).catch(()=>{})}catch(e){}};if(force)go();else needT=setTimeout(go,4000)}
-let needUnsub=null;function watchNeeds(){if(needUnsub||!S.isAdmin)return;needUnsub=FB.fs.collection("prodNeeds").onSnapshot(snap=>{S.needs=snap.docs.map(d=>Object.assign({uid:d.id},d.data()));if(!M&&S.view==="products")render()},()=>{})}
+/* 上傳筆數：各帳號只回報「數量」（不含任何客戶資料），給管理員的帳號管理頁看 */
+function dataStats(){let pol=0,items=0;(S.clients||[]).forEach(c=>{const ps=c.policies||[];items+=ps.length;pol+=policyGroups(ps).length});return {clients:(S.clients||[]).length,policies:pol,items,cars:(S.cars||[]).length}}
+function reportNeeds(force){if(S.mode!=="cloud"||S.isAdmin||!S.uid)return;clearTimeout(needT);const go=()=>{if(!S.itemsSynced||!S.uid)return;try{
+  const items=missingProducts().map(x=>({co:x.co,code:x.code||"",name:x.name,full:x.full,n:x.clients.size}));const reqs=(S.termReqKeys||[]);const stats=dataStats();const sig=JSON.stringify([S.uid,items,reqs,stats]);if(!force&&sig===needSig)return;needSig=sig;
+  FB.fs.collection("prodNeeds").doc(S.uid).set({email:S.email||"",name:(S.profile&&S.profile.agent)||"",items,reqs,stats,updated:Date.now()}).catch(()=>{})}catch(e){}};if(force)go();else needT=setTimeout(go,4000)}
+let needUnsub=null;function watchNeeds(){if(needUnsub||!S.isAdmin)return;needUnsub=FB.fs.collection("prodNeeds").onSnapshot(snap=>{S.needs=snap.docs.map(d=>Object.assign({uid:d.id},d.data()));if(!M&&(S.view==="products"||S.view==="admin"))render()},()=>{})}
 function allMissing(){const ig=new Set(S.ignoredMissing||[]);const ignOk=x=>!ig.has(x.co+"|"+(x.code||x.name));
   const miss=missingProducts();if(!S.isAdmin||!(S.needs||[]).length)return miss.filter(ignOk);const by={};miss.forEach(x=>{x.ext=0;by[x.co+"|"+(x.code||x.name)]=x});
   (S.needs||[]).forEach(nd=>{if(nd.uid===S.uid)return;const rq=new Set(nd.reqs||[]);const who=nd.name||nd.email||"業務";(nd.items||[]).forEach(it=>{const k=it.co+"|"+(it.code||it.name);if(ig.has(k))return;const pr=matchProduct({product:it.full||it.name,company:it.co});if(pr&&pr.status==="已核對")return;
@@ -100,15 +102,18 @@ function vGate(){const g=S.gate||{state:"loading"},a=g.app||{};const out=`<butto
 function vAdmin(){if(!S.isAdmin)return `<div class="empty">只有管理員可以使用</div>`;const apps=(S.apps||[]).slice().sort((x,y)=>String(y.createdAt||"").localeCompare(String(x.createdAt||"")));
   const st=a=>{const m=(S.members||{})[a.uid];if(m)return m.active?["已開通","g"]:["已停用","r"];return a.status==="approved"?["已核准・待輸入確認碼","o"]:a.status==="rejected"?["未通過","r"]:["待覆核","b"]};
   const pend=apps.filter(a=>a.status==="pending"&&!(S.members||{})[a.uid]);
+  const cnt=uid=>{if(!(S.members||{})[uid])return `<span class="sub">—</span>`;const nd=(S.needs||[]).find(x=>x.uid===uid),t=nd&&nd.stats;if(!t)return `<span class="sub">尚未回報<br>（對方下次開啟系統後顯示）</span>`;
+    return `<b>客戶 ${+t.clients||0} 位</b><div>保單 ${+t.policies||0} 張<span class="sub">（主附約共 ${+t.items||0} 項）</span></div><div>車險 ${+t.cars||0} 筆</div><div class="sub">${nd.updated?esc(new Date(nd.updated).toLocaleString("zh-TW",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit",hour12:false}))+" 回報":""}</div>`};
   const row=a=>{const [t,c]=st(a);const m=(S.members||{})[a.uid];const code=(S.codes||{})[a.uid];
     return `<tr><td><b>${esc(a.name||"")}</b><div class="sub">${esc(a.email||"")}</div></td><td>${esc(a.phone||"")}<div class="sub">${esc(a.company||"")}</div></td><td class="sub">${esc(a.note||"")}</td><td class="sub">${esc(String(a.createdAt||"").slice(0,16).replace("T"," "))}</td>
       <td><span class="tag ${c==="g"?"":"r"}" style="${c==="o"?"background:#fff4e5;color:#b45309":c==="b"?"background:#eef6ff;color:#1f4f80":""}">${t}</span>${code&&!m?`<div style="margin-top:4px;font:700 16px monospace;letter-spacing:3px">${esc(code.code)}</div>`:""}</td>
+      <td style="white-space:nowrap">${cnt(a.uid)}</td>
       <td style="white-space:nowrap">${m?(m.active?`<button class="btn sm" data-act="admDisable" data-uid="${a.uid}">停用</button>`:`<button class="btn sm" data-act="admEnable" data-uid="${a.uid}">恢復</button>`):
         `<button class="btn sm p" data-act="admApprove" data-uid="${a.uid}">${code?"重新產生確認碼":"核准並產生確認碼"}</button>${code?`<button class="btn sm" data-act="admCopy" data-uid="${a.uid}">複製訊息</button>`:""}${a.status!=="rejected"?`<button class="btn sm ghost" data-act="admReject" data-uid="${a.uid}">不通過</button>`:""}`}</td></tr>`};
   return `<div class="top"><div><h1>帳號管理</h1><div class="sub">內測期間：新帳號送出申請 → 你核准並產生確認碼 → 對方輸入確認碼才開通</div></div></div>
   ${S.appsErr?`<div class="banner err">讀取申請失敗（${esc(S.appsErr)}）：請確認 Firebase 的 Firestore 規則已更新。</div>`:""}
   ${pend.length?`<div class="banner" style="background:#fff4e5;border-color:#f7d9a8;color:#8a4b00">🔔 有 ${pend.length} 件新的加入申請等待覆核</div>`:""}
-  <div class="card"><div class="pwrap"><table class="tbl"><thead><tr><th>申請人</th><th>聯絡</th><th>備註</th><th>申請時間</th><th>狀態</th><th></th></tr></thead><tbody>${apps.length?apps.map(row).join(""):`<tr><td colspan="6" class="empty">目前沒有申請</td></tr>`}</tbody></table></div></div>
+  <div class="card"><div class="pwrap"><table class="tbl"><thead><tr><th>申請人</th><th>聯絡</th><th>備註</th><th>申請時間</th><th>狀態</th><th>已上傳資料</th><th></th></tr></thead><tbody>${apps.length?apps.map(row).join(""):`<tr><td colspan="7" class="empty">目前沒有申請</td></tr>`}</tbody></table></div></div>
   <div class="hint" style="margin-top:8px">確認碼只有你看得到；把確認碼用 LINE 或簡訊傳給申請人，對方在登入後的開通畫面輸入即可。</div>
   ${(()=>{const rs=(S.resets||[]).slice().sort((x,y)=>String(y.createdAt||"").localeCompare(String(x.createdAt||"")));const rp=rs.filter(r=>r.status==="pending").length;
     const lab={pending:["待覆核","background:#eef6ff;color:#1f4f80"],approved:["已核准・待輸入確認碼","background:#fff4e5;color:#b45309"],used:["已寄出重設信",""],rejected:["未通過",""]};
@@ -136,7 +141,7 @@ async function initStore(){
     try{await FB.fs.enablePersistence({synchronizeTabs:true})}catch(e){}
   }catch(e){S.mode="setup";S.cfgErr=String(e.message||e);render();return}
   FB.auth.onAuthStateChanged(u=>{
-    if(unsub){unsub();unsub=null}S.tourChecked=false;if(punsub){punsub();punsub=null}if(needUnsub){needUnsub();needUnsub=null}S.sharedOK=false;S.sharedProducts=[];S.ownProducts=[];
+    if(unsub){unsub();unsub=null}S.tourChecked=false;if(punsub){punsub();punsub=null}if(needUnsub){needUnsub();needUnsub=null}S.sharedOK=false;S.itemsSynced=false;S.sharedProducts=[];S.ownProducts=[];
     if(!u){stopGate();S.isAdmin=false;S.mode="login";S.uid=null;S.clients=[];S.invReport=null;S.profile=clone(DEF_PROFILE);setSync("未登入");render();return}
     S.uid=u.uid;S.email=u.email;
     checkAccess(u,()=>{S.mode="cloud";S.loaded=false;setSync("同步中…");render();
@@ -145,7 +150,7 @@ async function initStore(){
       const cl=[],pr=[],cp=[];let prof=null,ig=null,rt=null,tq=null,iv=null,ix=null,tl=null;
       snap.docs.forEach(d=>{const v=d.data();if(!v)return;if(d.id==="profile")prof=v;else if(d.id==="ignoredMissing")ig=v;else if(d.id==="remindTerms")rt=v;else if(d.id==="termReqKeys")tq=v;else if(d.id==="invReport")iv=v;else if(d.id==="invExclude")ix=v;else if(d.id==="termLinks")tl=v;else if(v.type==="client")cl.push(Object.assign({},v,{id:d.id}));else if(v.type==="product")pr.push(Object.assign({},v,{id:d.id}));else if(v.type==="carpolicy")cp.push(Object.assign({},v,{id:d.id}))});S.cars=cp;
       S.clients=cl;S.ownProducts=pr;S.ignoredMissing=(ig&&ig.keys)||[];S.remindTerms=(rt&&rt.keys)||[];S.termReqKeys=(tq&&tq.keys)||[];S.invReport=iv;S.invExclude=(ix&&ix.keys)||[];S.termLinks=(tl&&tl.items)||{};mergeProducts();migrateProducts();setTimeout(migrateHolderRiders,1500);watchNeeds();S.profile=Object.assign(clone(DEF_PROFILE),prof||{});
-      if(!snap.metadata.fromCache){clearTimeout(timer);setSync()}else if(!S.loaded)setSync("離線資料（連上網路後自動同步）");
+      if(!snap.metadata.fromCache){S.itemsSynced=true;clearTimeout(timer);setSync()}else if(!S.loaded)setSync("離線資料（連上網路後自動同步）");
       S.loaded=true;reportNeeds();if(!M)render();if(!S.tourChecked&&!snap.metadata.fromCache){S.tourChecked=true;maybeAutoTour(FB.auth.currentUser)}
     },err=>{clearTimeout(timer);setSync("⚠ 同步錯誤："+(err.code||""));S.loaded=true;render()});
     punsub=pcol().onSnapshot(snap=>{S.sharedOK=true;S.sharedProducts=snap.docs.map(d=>Object.assign({},d.data(),{id:d.id}));mergeProducts();migrateProducts();reportNeeds();if(!M&&S.loaded)render()},
