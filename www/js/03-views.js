@@ -6,13 +6,13 @@
 /* ========== 渲染 ========== */
 function render(){
   const nav=document.getElementById("nav");
-  const pendN=S.isAdmin?(S.apps||[]).filter(a=>a.status==="pending"&&!(S.members||{})[a.uid]).length+(S.resets||[]).filter(a=>a.status==="pending").length:0;
+  const pendN=S.isAdmin?(S.apps||[]).filter(a=>a.status==="pending"&&!(S.members||{})[a.uid]).length+(S.resets||[]).filter(a=>a.status==="pending").length+(S.repairs||[]).length:0;
   const navA=v=>`<a href="#${v.id}" class="${S.view===v.id?"on":""}"><span class="ic">${svgIc(NAVIC[v.id])||v.ic}</span><span class="nlbl"><span class="nf">${v.n}</span><span class="ns">${v.s||v.n}</span></span>${v.id==="admin"&&pendN?`<span class="nbadge">${pendN}</span>`:""}</a>`;
   const navV=VIEWS.filter(v=>(v.id!=="admin"||S.isAdmin)&&(v.id!=="products"||canProd())&&(v.id!=="invrep"||canInv()));
   const navM=navV.filter(v=>v.more),navCur=navM.find(v=>v.id===S.view);
   const navDD=navM.length?`<div class="navmore${navMoreOpen?" open":""}${navCur?" act":""}"><button type="button" class="navmb" data-navmore="1" aria-expanded="${navMoreOpen?"true":"false"}"><span class="ic">${svgIc("menu")}</span><span class="nlbl"><span class="nf">其他連結${navCur?"：<b>"+navCur.n+"</b>":""}</span><span class="ns">其他</span></span><span class="navcaret">▾</span></button><div class="navsub">${navM.map(navA).join("")}</div></div>`:"";
   const navI=navV.findIndex(v=>v.id==="setup");
-  nav.innerHTML=navV.filter(v=>!v.more).map((v,i,a)=>(v.id==="setup"?navDD:"")+navA(v)).join("")+(navI<0?navDD:"")+(S.mode==="cloud"&&S.uid?`<button type="button" class="navout" data-act="logout" title="${esc(S.email||"")}"><span class="ic">${svgIc("logout")}</span><span class="nlbl"><span class="nf">登出</span><span class="ns">登出</span></span></button>`:"");
+  nav.innerHTML=navV.filter(v=>!v.more).map((v,i,a)=>(v.id==="setup"?navDD:"")+navA(v)).join("")+(navI<0?navDD:"")+(S.mode==="cloud"&&S.uid&&!S.isAdmin?`<button type="button" class="navout" data-act="repair"><span class="ic">🛠</span><span class="nlbl"><span class="nf">報修</span><span class="ns">報修</span></span></button>`:"")+(S.mode==="cloud"&&S.uid?`<button type="button" class="navout" data-act="logout" title="${esc(S.email||"")}"><span class="ic">${svgIc("logout")}</span><span class="nlbl"><span class="nf">登出</span><span class="ns">登出</span></span></button>`:"");
   if(navMoreOpen)navMorePos();
   /* 手機底部圖示選單：常用 4 個＋「選單」打開完整側欄 */
   const tb=document.getElementById("tabbar");
@@ -28,7 +28,7 @@ function render(){
   const banner=S.mode==="local"?`<div class="banner">💾 目前為<b>本機模式</b>：資料只存在這台裝置。到「設定」可以改用雲端同步，或匯出備份。</div>`:"";
   if(S.view==="products"&&!canProd())S.view="dashboard";if(S.view==="invrep"&&!canInv())S.view="dashboard";
   const fn={dashboard:vDash,clients:vClients,reminders:vRem,claims:vClaims,services:vSvc,ecard:vCard,marketing:vMkt,invrep:vInv,cars:vCars,circulars:vCirculars,setup:vSetup,products:vProducts,admin:vAdmin}[S.view]||vDash;
-  const pendN2=S.isAdmin&&S.view!=="admin"?(S.apps||[]).filter(a=>a.status==="pending"&&!(S.members||{})[a.uid]).length+(S.resets||[]).filter(a=>a.status==="pending").length:0;
+  const pendN2=S.isAdmin&&S.view!=="admin"?(S.apps||[]).filter(a=>a.status==="pending"&&!(S.members||{})[a.uid]).length+(S.resets||[]).filter(a=>a.status==="pending").length+(S.repairs||[]).length:0;
   m.innerHTML=banner+(pendN2?`<a href="#admin" class="banner" style="display:block;background:#fff4e5;border-color:#f7d9a8;color:#8a4b00;text-decoration:none">🔔 有 ${pendN2} 件申請（加入／重設密碼）等待你覆核，點這裡處理 ›</a>`:"")+fn();
 }
 /* 選單「其他連結」下拉：桌機頂部選單會水平捲動，所以下拉用 fixed 定位對齊按鈕 */

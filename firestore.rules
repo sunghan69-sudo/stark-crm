@@ -64,10 +64,27 @@ service cloud.firestore {
       allow read, write: if isAdmin() && id.matches('car_.*');
     }
 
-    // 共用商品庫：已開通帳號都能讀，只有管理員能新增／修改
+    // 共用商品庫：只有管理員能讀寫；其他帳號改讀管理員同意後發佈的打包檔 prodPack
     match /products/{id} {
-      allow read: if request.auth != null && (isAdmin() || isMember(request.auth.uid));
-      allow write: if isAdmin();
+      allow read, write: if isAdmin();
+    }
+    match /prodPack/{id} {
+      allow get: if request.auth != null && (isAdmin() || isMember(request.auth.uid));
+      allow list, write: if isAdmin();
+    }
+
+    // 報修：已開通帳號可送出，只有管理員能看和處理
+    match /repairs/{id} {
+      allow create: if request.auth != null && isMember(request.auth.uid)
+        && request.resource.data.keys().hasOnly(['uid','email','name','text','page','status','createdAt'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.status == 'open'
+        && request.resource.data.name is string && request.resource.data.name.size() <= 50
+        && request.resource.data.text is string && request.resource.data.text.size() <= 500
+        && request.resource.data.page is string && request.resource.data.page.size() <= 30
+        && request.resource.data.createdAt is number;
+      allow read, update, delete: if isAdmin();
     }
 
     // 公文專區：已開通帳號都能讀，只有管理員能新增／刪除（circularPages 放公文圖檔，一頁一筆）

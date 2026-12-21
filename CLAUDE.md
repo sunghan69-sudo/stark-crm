@@ -21,3 +21,4 @@
   - `www/sw.js` 的 `CACHE` 版號和 `ASSETS` 清單
 - 商品庫每次更新，都要在 `www/mkt/prodlog.json` 最前面加一筆紀錄（總覽頁「商品庫更新」跑馬燈會顯示）。
 - 保費計算的費率表在商品庫 `rateTable` 欄位，計算邏輯在 06-report.js 的 `rtPremY`／`premInYear`。
+- 商品庫不可再用 `products` 的 onSnapshot 或整批讀取：商品庫存在裝置 IndexedDB，管理員按「同意更新」才讀有更動的商品並打包到 `prodPack`；其他帳號只讀 `prodPack`（邏輯在 05-products.js 的 `lib*`／`pack*`）。任何程式寫入 `products` 都必須帶 `updated: Date.now()`，否則不會被偵測到。

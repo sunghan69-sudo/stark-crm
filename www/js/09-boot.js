@@ -232,6 +232,7 @@ document.addEventListener("click",async e=>{
       S.authMode="reset";S.authErr="";S.rst={email:em};render();break}
     case "rstBack":S.authMode="";S.authErr="";S.rst=null;render();break;
     case "rstCancel":lsSet("stark-reset",null);S.rst=null;S.authErr="";render();break;
+    case "libAgree":case "libLater":case "libCheck":case "libFull":case "repair":case "repDone":await libAction(a,el);break;
     case "logout":if(el.classList.contains("navout")&&!confirm("確定要登出嗎？"))break;await FB.auth.signOut();location.hash="dashboard";break;
     case "rstApprove":{const r=(S.resets||[]).find(x=>x.id===el.dataset.id);if(!r)break;const code=genCode();
       try{await FB.fs.collection("resetCodes").doc(r.id).set({code,at:new Date().toISOString()});await FB.fs.collection("resetRequests").doc(r.id).update({status:"approved",approvedAt:new Date().toISOString()});S.rcodes=S.rcodes||{};S.rcodes[r.id]=code;

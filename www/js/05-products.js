@@ -141,7 +141,7 @@ function vProducts(){
   const mkey=x=>x.co+"|"+(x.code||x.name);const sel=(S.missSel||[]).filter(k=>miss.some(x=>mkey(x)===k));
   return `<div class="top ptop"><div><h1>商品明細庫</h1><div class="sub">設定一次給付規則，持有該商品的客戶自動算出保障</div></div><div class="row pact"><button class="btn a" data-act="prodImport">📄 上傳條款<span class="hide-m">建立商品</span></button>${pMore(`<button class="pmi" data-act="prodNew">＋ 手動新增商品</button><button class="pmi" data-act="rematch">🔄 重新比對保單</button>${STARTER_PRODUCTS.some(x=>!S.products.some(y=>y.id===x.id))?`<button class="pmi" data-act="prodStarter">📥 載入預建商品草稿（${STARTER_PRODUCTS.filter(x=>!S.products.some(y=>y.id===x.id)).length}）</button>`:""}`)}</div></div>
   <div class="chips hs"><button class="chip ${!co?"on":""}" data-act="prodCo" data-c="">全部</button>${cosList().map(c=>`<button class="chip ${co===c?"on":""}" data-act="prodCo" data-c="${c}">${c}</button>`).join("")}</div>
-  ${vProdStats()}
+  ${vLib()}${vProdStats()}
   <div class="card" style="margin-bottom:14px"><h2>⏳ 待補商品 <span class="sub">（客戶保單裡有、但商品庫還沒有已核對規則的）</span></h2>${(()=>{const P=Object.values(S.termLinks||{}).filter(L=>L.status==="待Claude審"),n=P.length,f=P.filter(L=>L.found).length;return S.isAdmin&&n?`<div class="banner" style="margin:-2px 0 10px;background:#fff7e6;border-color:#f0c55a;color:#8a5a00">🤖 Gemini 已搜尋 <b>${n}</b> 筆（找到連結 <b>${f}</b> 筆、沒找到 ${n-f} 筆），都在「待 Claude 審」。回到 Claude 說「<b>審條款連結</b>」，討論確認後才會上架到商品庫。</div>`:""})()}
    <div class="chips" style="margin:-4px 0 10px"><button class="chip ${!mf?"on":""}" data-act="missF" data-f="">全部 ${missAll.length}</button><button class="chip ${mf==="draft"?"on":""}" data-act="missF" data-f="draft">草稿待核對 ${nDraft}</button><button class="chip ${mf==="new"?"on":""}" data-act="missF" data-f="new">未建立 ${nNew}</button>${nReq?`<button class="chip ${mf==="req"?"on":""}" data-act="missF" data-f="req" style="border-color:#e8590c;background:${mf==="req"?"":"#fff0e6"};font-weight:600">🔔 業務請求建條款 ${nReq}</button>`:""}${nRemind?`<button class="chip ${mf==="remind"?"on":""}" data-act="missF" data-f="remind" style="border-color:#f0b429;font-weight:600">🔔 待更新條款 ${nRemind}</button>`:""}</div>
    ${miss.length?`<div class="row" style="gap:8px;margin:0 0 8px;flex-wrap:wrap;align-items:center"><button class="btn sm ghost" data-act="missSelAll">☑ 全選</button><button class="btn sm ghost" data-act="missSelNone">清除</button><span class="sub">已選 ${sel.length} / ${miss.length}</span><button class="btn sm" data-act="missDelSel"${sel.length?` style="color:#c0392b;border-color:#e3b7b0"`:` disabled style="opacity:.5"`}>🗑 刪除所選${sel.length?`（${sel.length}）`:""}</button></div><div style="overflow-x:auto"><table class="tbl"><thead><tr><th style="width:36px"></th><th>公司</th><th>代碼</th><th>商品名稱</th><th>客戶數</th><th>狀態</th><th></th></tr></thead><tbody>
@@ -212,3 +212,72 @@ function openTermsImport(pre){pre=pre||{};
       box.remove();openProductEditor({company:coKey(d.company)||(cosList().includes(pre.co)?pre.co:"其他"),code:(d.code||pre.code||"").toUpperCase(),name:d.name||pre.name||"",effective:/^\d{4}-\d{2}-\d{2}$/.test(d.effective||"")?d.effective:"",approval:d.approval||"",aliases:[...new Set([...(d.aliases||[]),pre.name].filter(Boolean))],basis:d.basis||"",status:"草稿",rules},true);
       toast(`AI 整理出 ${rules.length} 條規則，請核對`)}catch(e){draw(false,scanErr(e))}}};
   draw(false)}
+
+/* ========== 商品庫：同意後才更新（2026-12-21） ==========
+   - 商品庫存在這台裝置（IndexedDB），開啟系統時不再下載整個 products 集合。
+   - 管理員：開啟時只檢查「有沒有更新」（約 2 次讀取），按「同意更新」才讀取有更動的商品，再打包到 prodPack。
+   - 其他帳號：不能讀 products，只會收到管理員同意後發佈的打包檔（幾筆文件）；有問題按「報修」。 */
+const LIB_CHUNK=700000,LIB_OVERLAP=120000;
+function libDb(fn,mode){return new Promise((ok,no)=>{const q=indexedDB.open("stark-lib",1);q.onupgradeneeded=()=>q.result.createObjectStore("kv");q.onerror=()=>no(q.error);
+  q.onsuccess=()=>{const db=q.result,tx=db.transaction("kv",mode),r=fn(tx.objectStore("kv"));tx.oncomplete=()=>{db.close();ok(r&&r.result)};tx.onerror=tx.onabort=()=>{db.close();no(tx.error)}}})}
+function libSave(){if(!S.libReady)return Promise.resolve();const v={list:S.sharedProducts,at:LIB.at,sync:LIB.sync,del:LIB.del};return libDb(st=>st.put(v,"lib"),"readwrite").catch(e=>console.warn("商品庫存檔失敗",e))}
+function libApply(list){PV++;_um=null;S.sharedProducts=list;S.libReady=true;mergeProducts();reportNeeds();if(!M&&S.loaded)render()}
+function libMax(list){const now=Date.now();return list.reduce((m,x)=>typeof x.updated==="number"&&x.updated<=now&&x.updated>m?x.updated:m,0)}
+/* 管理員自己新增／修改／刪除：直接改本機那份，不必重讀 */
+function libLocal(id,data){if(LIB.busy)LIB.mid.push([id,data]);LIB.need=LIB.need||"delta";const l=(S.sharedProducts||[]).filter(x=>x.id!==id);if(data)l.push(Object.assign({},data,{id}));S.sharedProducts=l;LIB.del=LIB.del.filter(x=>x!==id);if(!data)LIB.del.push(id);clearTimeout(LIB.t);LIB.t=setTimeout(libSave,500)}
+async function libZip(s){return new Uint8Array(await new Response(new Blob([s]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer())}
+async function libUnzip(parts){return new Response(new Blob(parts).stream().pipeThrough(new DecompressionStream("gzip"))).text()}
+function packCol(){return FB.fs.collection("prodPack")}
+async function packMeta(){const d=await packCol().doc("meta").get({source:"server"});return d.exists?d.data():null}
+async function packRead(meta){const parts=[];for(let i=0;i<meta.parts;i++){const d=await packCol().doc(meta.at+"_"+i).get({source:"server"});if(!d.exists)throw new Error("打包檔不完整，請重試");parts.push(d.data().b.toUint8Array())}
+  const l=JSON.parse(await libUnzip(parts));if(!Array.isArray(l)||l.length!==meta.n)throw new Error("打包檔筆數不符，請重試");return l}
+async function packWrite(list,sync,old){const z=await libZip(JSON.stringify(list)),at=Date.now(),parts=Math.ceil(z.length/LIB_CHUNK);
+  for(let i=0;i<parts;i++)await packCol().doc(at+"_"+i).set({b:firebase.firestore.Blob.fromUint8Array(z.slice(i*LIB_CHUNK,(i+1)*LIB_CHUNK))});
+  const meta={at,sync,parts,n:list.length,by:S.email||""};await packCol().doc("meta").set(meta);
+  if(old)for(let i=0;i<old.parts;i++)await packCol().doc(old.at+"_"+i).delete().catch(()=>{});return meta}
+/* 登入後呼叫：先用裝置裡的商品庫，再看有沒有更新 */
+async function libStart(){const u=S.uid;S.sharedOK=true;S.libReady=false;Object.assign(LIB,{at:0,sync:0,del:[],need:"",busy:"",err:"",later:false,meta:null});
+  try{const c=await libDb(st=>st.get("lib"),"readonly");if(S.uid!==u)return;if(c&&Array.isArray(c.list)){LIB.at=c.at||0;LIB.sync=c.sync||0;LIB.del=c.del||[];libApply(c.list)}}catch(e){console.warn("讀取本機商品庫失敗",e)}
+  if(S.uid===u)await libCheck()}
+async function libCheck(manual){const u=S.uid;LIB.err="";
+  try{let meta=null;try{meta=await packMeta()}catch(e){if(!(S.isAdmin&&e.code==="permission-denied"))throw e}
+    if(S.uid!==u)return;LIB.meta=meta;
+    if(!S.isAdmin){if(meta&&(!S.libReady||meta.at!==LIB.at)){const l=await packRead(meta);if(S.uid!==u)return;LIB.at=meta.at;LIB.sync=meta.sync;LIB.del=[];libApply(l);await libSave()}else if(!meta&&!S.libReady)LIB.err="管理員還沒有發佈商品庫";libBar();return}
+    if(!S.libReady&&!meta)LIB.need="full";
+    else if(!S.libReady||(meta&&meta.at!==LIB.at)||LIB.del.length)LIB.need="delta";
+    else{const q=await pcol().where("updated",">",LIB.sync).limit(1).get({source:"server"});if(S.uid!==u)return;LIB.need=!q.empty||!meta?"delta":""}
+    if(manual){LIB.later=false;if(!LIB.need)toast("商品庫已經是最新的")}
+  }catch(e){if(S.uid!==u)return;LIB.err=e.code==="unavailable"?"目前離線，先使用裝置裡的商品庫":"商品庫檢查失敗："+(e.code||e.message);if(manual)toast(LIB.err)}
+  libBar();if(!M&&S.view==="products")render()}
+/* 只有管理員按下「同意」才會執行 */
+async function libUpdate(full){if(!S.isAdmin||LIB.busy)return;const u=S.uid;LIB.busy="更新中，請不要關閉…";LIB.mid=[];LIB.err="";libBar();let read=0;
+  try{const meta=LIB.meta;let base=null,since=0;
+    if(!full){if(S.libReady&&(!meta||meta.at===LIB.at)){base=S.sharedProducts;since=LIB.sync}else if(meta){base=await packRead(meta);read+=meta.parts;since=meta.sync}}
+    const q=base?pcol().where("updated",">",Math.max(0,since-LIB_OVERLAP)):pcol();const snap=await q.get({source:"server"});read+=Math.max(1,snap.docs.length);if(S.uid!==u)return;
+    const got=snap.docs.map(d=>Object.assign({},d.data(),{id:d.id}));
+    const m={};(base||[]).forEach(x=>m[x.id]=x);LIB.del.forEach(id=>delete m[id]);got.forEach(x=>m[x.id]=x);
+    const list=Object.values(m).sort((a,b)=>a.id<b.id?-1:1);if(!list.length)throw new Error("讀不到任何商品，已保留原本的商品庫");
+    LIB.sync=Math.max(since,libMax(got));libApply(list);const mid=LIB.mid;LIB.mid=[];mid.forEach(x=>libLocal(x[0],x[1]));if(mid.length)mergeProducts();await libSave();
+    try{LIB.meta=await packWrite(list,LIB.sync,meta);LIB.at=LIB.meta.at;LIB.need=mid.length?"delta":"";if(!mid.length)LIB.del=[];await libSave();toast(`商品庫已更新並發佈（${list.length} 項，讀取 ${read} 次）`)}
+    catch(e){LIB.err="你的商品庫已更新，但發佈給其他帳號失敗："+(e.code||e.message)}
+    migrateProducts();
+  }catch(e){LIB.err="商品庫更新失敗："+(e.code||e.message)}finally{LIB.busy="";libBar();if(!M&&S.loaded)render()}}
+function libBar(){let b=document.getElementById("libBar");const show=S.mode==="cloud"&&S.uid&&!LIB.later&&(S.isAdmin?(LIB.need||LIB.busy||LIB.err):LIB.err);
+  if(!show){if(b)b.remove();return}if(!b){b=document.createElement("div");b.id="libBar";b.setAttribute("role","status");document.body.appendChild(b)}
+  const later=`<button class="btn sm" data-act="libLater">${S.isAdmin&&LIB.need?"稍後":"關閉"}</button>`;
+  if(LIB.busy)b.innerHTML=`<div>📚 商品庫${esc(LIB.busy)}</div>`;
+  else if(!S.isAdmin)b.innerHTML=`<div>⚠ ${esc(LIB.err)}</div><div class="row"><button class="btn sm p" data-act="repair">🛠 報修</button>${later}</div>`;
+  else b.innerHTML=`<div>${LIB.err?`<div>⚠ ${esc(LIB.err)}</div>`:""}${LIB.need?`<b>📚 商品庫有更新，是否同意讀取？</b><div class="sub">${LIB.need==="full"?"第一次需要完整讀取一次商品庫，之後只讀有更動的商品。":"只會讀取有更動的商品，完成後發佈給其他帳號。"}</div>`:""}</div><div class="row">${LIB.need?`<button class="btn sm p" data-act="libAgree">同意更新</button>`:""}${later}</div>`}
+function vLib(){if(S.mode!=="cloud"||!S.isAdmin)return "";return `<div class="card" style="margin-bottom:14px"><div class="row" style="justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px"><div><b>📚 商品庫更新</b><div class="sub">${LIB.busy?esc(LIB.busy):LIB.need?"有更新等你同意":LIB.at?"上次發佈："+esc(new Date(LIB.at).toLocaleString("zh-TW",{hour12:false})):"尚未發佈"}</div></div><div class="row" style="gap:8px">${LIB.need?`<button class="btn sm p" data-act="libAgree">同意更新</button>`:`<button class="btn sm" data-act="libCheck">檢查更新</button>`}<button class="btn sm ghost" data-act="libFull">完整重新讀取</button></div></div></div>`}
+/* 簡單的確認視窗（按鈕文字可自訂） */
+function askBox(html,okText,onOk){const box=document.createElement("div");box.innerHTML=`<div class="mask"><div class="modal sm"><div class="mb" style="padding-top:24px">${html}</div><div class="mf"><button class="btn" data-n>取消</button><button class="btn p" data-y>${esc(okText)}</button></div></div></div>`;
+  document.getElementById("modalRoot").appendChild(box);box.querySelector("[data-n]").onclick=()=>box.remove();box.querySelector("[data-y]").onclick=async e=>{e.target.disabled=true;if(await onOk(box)===false)e.target.disabled=false;else box.remove()}}
+/* ========== 報修：其他帳號回報問題，管理員在帳號管理頁處理 ========== */
+function repairBox(){askBox(`<b>🛠 報修</b><div class="sub" style="margin:6px 0 10px">請寫下遇到的問題，會直接送給管理員。請不要填客戶個資。</div><textarea class="inp" rows="5" maxlength="500" placeholder="例：某張保單的商品對不到、保障金額怪怪的"></textarea>`,"送出報修",async box=>{const t=box.querySelector("textarea").value.trim();if(!t){toast("請先寫下問題");return false}
+  try{await FB.fs.collection("repairs").doc().set({uid:S.uid,email:S.email||"",name:String((S.profile&&S.profile.agent)||"").slice(0,50),text:t,page:S.view||"",status:"open",createdAt:Date.now()});toast("報修已送出，管理員會處理")}catch(e){toast("報修送出失敗："+(e.code||e.message));return false}})}
+let repUnsub=null;function watchRepairs(){if(repUnsub)repUnsub();repUnsub=FB.fs.collection("repairs").where("status","==","open").limit(50).onSnapshot(s=>{const n=(S.repairs||[]).length;S.repairs=s.docs.map(d=>Object.assign({},d.data(),{id:d.id})).sort((a,b)=>b.createdAt-a.createdAt);if(S.repairs.length>n)toast(`🛠 有 ${S.repairs.length} 件報修待處理`);if(!M&&S.loaded)render()},e=>console.warn("repairs",e.code))}
+function vRepairs(){const l=S.repairs||[];return `<h2 style="margin:22px 0 8px">🛠 報修</h2><div class="card"><div class="pwrap"><table class="tbl"><thead><tr><th>帳號</th><th>問題</th><th>時間</th><th></th></tr></thead><tbody>${l.length?l.map(r=>`<tr><td><b>${esc(r.name||"")}</b><div class="sub">${esc(r.email||"")}</div></td><td style="white-space:pre-wrap">${esc(r.text||"")}</td><td class="sub">${esc(new Date(r.createdAt).toLocaleString("zh-TW",{hour12:false}))}</td><td><button class="btn sm" data-act="repDone" data-id="${esc(r.id)}">標記已處理</button></td></tr>`).join(""):`<tr><td colspan="4" class="empty">目前沒有報修</td></tr>`}</tbody></table></div></div>`}
+async function libAction(a,el){
+  if(a==="libAgree")return libUpdate(false);if(a==="libLater"){LIB.later=true;LIB.err="";return libBar()}if(a==="libCheck")return libCheck(true);if(a==="repair")return repairBox();
+  if(a==="libFull")return askBox(`<b>同意完整重新讀取商品庫？</b><div class="sub" style="margin-top:6px">會把每一項商品都讀一次（目前 ${(S.sharedProducts||[]).length||"數千"} 項＝同樣次數的讀取）。平常不需要，資料看起來不對時再用。</div>`,"同意讀取",()=>{libUpdate(true)});
+  if(a==="repDone"){try{await FB.fs.collection("repairs").doc(el.dataset.id).update({status:"done",doneAt:Date.now()});toast("已標記處理完成")}catch(e){toast("操作失敗："+(e.code||e.message))}}}

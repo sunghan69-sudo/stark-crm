@@ -633,3 +633,10 @@ div.coqa{cursor:default}
   body:has(.mask) .tabbar{display:none}
   .mask.drawer>.modal{padding-bottom:calc(24px + env(safe-area-inset-bottom,0px))}
 }
+
+/* 商品庫更新提醒 */
+#libBar{position:fixed;right:20px;bottom:20px;z-index:54;max-width:440px;display:flex;flex-direction:column;gap:10px;background:#fff;border:1px solid var(--line);border-left:4px solid #C9A24E;border-radius:12px;padding:14px 16px;box-shadow:0 8px 28px rgba(20,30,50,.18)}
+#libBar .row{gap:8px}
+@media (max-width:900px){#libBar{left:12px;right:12px;bottom:calc(76px + env(safe-area-inset-bottom,0px));max-width:none}}
+body.gate #libBar,body.nav-open #libBar,body:has(.mask) #libBar{display:none}
+body:has(#libBar) .main{padding-bottom:220px}

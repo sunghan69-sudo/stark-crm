@@ -5,7 +5,8 @@
 
 /* ========== 儲存層（Firebase 雲端同步 / 本機模式） ========== */
 const LS="stark-local-v1",CFG_KEY="stark-fb-config",MODE_KEY="stark-mode";
-let FB=null,unsub=null,punsub=null,migrating=false;
+let FB=null,unsub=null,migrating=false;
+const LIB={at:0,sync:0,del:[],need:"",busy:"",err:"",later:false,meta:null,mid:[],t:null}; /* 商品庫更新狀態，見 05-products.js */
 function lsLoad(){try{const j=JSON.parse(localStorage.getItem(LS)||"null");if(j){S.clients=j.clients||[];S.products=j.products||[];S.profile=Object.assign(clone(DEF_PROFILE),j.profile||{});S.ignoredMissing=j.ignoredMissing||[];S.remindTerms=j.remindTerms||[];S.invReport=j.invReport||null;S.invExclude=j.invExclude||[];S.cars=j.cars||[]}}catch(e){}}
 function lsSave(){try{localStorage.setItem(LS,JSON.stringify({clients:S.clients,products:S.products,profile:S.profile,ignoredMissing:S.ignoredMissing||[],remindTerms:S.remindTerms||[],invReport:S.invReport||null,invExclude:S.invExclude||[],cars:S.cars||[]}))}catch(e){}}
 function lsGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
@@ -23,14 +24,14 @@ function delClient(id){S.clients=S.clients.filter(c=>c.id!==id);render();return 
 /* 商品庫：雲端模式下所有已開通帳號共用 products 集合（規則未開放時退回個人商品庫） */
 function pcol(){return FB.fs.collection("products")}
 function writeProd(id,data){if(S.mode!=="cloud"){lsSave();return Promise.resolve()}
-  const ref=S.sharedOK&&S.isAdmin?pcol().doc(id):col().doc(id);const run=()=>(data?ref.set(data):ref.delete()).catch(e=>{toast("商品儲存失敗："+(e&&e.message||e))});
+  const shared=S.sharedOK&&S.isAdmin;if(shared)libLocal(id,data);const ref=shared?pcol().doc(id):col().doc(id);const run=()=>(data?ref.set(data):ref.delete()).catch(e=>{toast("商品儲存失敗："+(e&&e.message||e))});
   writeQ["p:"+id]=(writeQ["p:"+id]||Promise.resolve()).then(run,run);return writeQ["p:"+id]}
 let needT=null,needSig="";
 /* 上傳筆數：各帳號只回報「數量」（不含任何客戶資料），給管理員的帳號管理頁看 */
 function dataStats(){let pol=0,items=0;(S.clients||[]).forEach(c=>{const ps=c.policies||[];items+=ps.length;pol+=policyGroups(ps).length});return {clients:(S.clients||[]).length,policies:pol,items,cars:(S.cars||[]).length}}
 function reportNeeds(force){if(S.mode!=="cloud"||S.isAdmin||!S.uid)return;clearTimeout(needT);const go=()=>{if(!S.itemsSynced||!S.uid)return;try{
-  const items=missingProducts().map(x=>({co:x.co,code:x.code||"",name:x.name,full:x.full,n:x.clients.size}));const reqs=(S.termReqKeys||[]);const stats=dataStats();const sig=JSON.stringify([S.uid,items,reqs,stats]);if(!force&&sig===needSig)return;needSig=sig;
-  FB.fs.collection("prodNeeds").doc(S.uid).set({email:S.email||"",name:(S.profile&&S.profile.agent)||"",items,reqs,stats,updated:Date.now()}).catch(()=>{})}catch(e){}};if(force)go();else needT=setTimeout(go,4000)}
+  /* 商品庫還沒載入時不回報缺漏，避免全部誤報成待補 */const items=!S.libReady?null:missingProducts().map(x=>({co:x.co,code:x.code||"",name:x.name,full:x.full,n:x.clients.size}));const reqs=(S.termReqKeys||[]);const stats=dataStats();const sig=JSON.stringify([S.uid,items,reqs,stats]);if(!force&&sig===needSig)return;needSig=sig;
+  FB.fs.collection("prodNeeds").doc(S.uid).set(Object.assign({email:S.email||"",name:(S.profile&&S.profile.agent)||"",stats,updated:Date.now()},items?{items,reqs}:{}),{merge:true}).catch(()=>{})}catch(e){}};if(force)go();else needT=setTimeout(go,4000)}
 let needUnsub=null;function watchNeeds(){if(needUnsub||!S.isAdmin)return;needUnsub=FB.fs.collection("prodNeeds").onSnapshot(snap=>{S.needs=snap.docs.map(d=>Object.assign({uid:d.id},d.data()));if(!M&&(S.view==="products"||S.view==="admin"))render()},()=>{})}
 function allMissing(){const ig=new Set(S.ignoredMissing||[]);const ignOk=x=>!ig.has(x.co+"|"+(x.code||x.name));
   const miss=missingProducts();if(!S.isAdmin||!(S.needs||[]).length)return miss.filter(ignOk);const by={};miss.forEach(x=>{x.ext=0;by[x.co+"|"+(x.code||x.name)]=x});
@@ -39,10 +40,10 @@ function allMissing(){const ig=new Set(S.ignoredMissing||[]);const ignOk=x=>!ig.
   return miss.filter(ignOk).sort((a,b)=>(b.clients.size+(b.ext||0))-(a.clients.size+(a.ext||0)))}
 function mergeProducts(){if(!S.sharedOK){S.products=(S.ownProducts||[]).slice();return}
   const m={};(S.ownProducts||[]).forEach(x=>m[x.id]=x);(S.sharedProducts||[]).forEach(x=>m[x.id]=x);S.products=Object.values(m)}
-async function migrateProducts(){if(migrating||!S.sharedOK||!S.isAdmin||!(S.ownProducts||[]).length)return;migrating=true;
+async function migrateProducts(){if(migrating||!S.libReady||!S.sharedOK||!S.isAdmin||!(S.ownProducts||[]).length)return;migrating=true;
   try{const sh={};(S.sharedProducts||[]).forEach(x=>sh[x.id]=x);let n=0;
     for(const x of S.ownProducts.slice()){const cur=sh[x.id];
-      if(!cur||(x.updated||0)>(cur.updated||0)){await pcol().doc(x.id).set(Object.assign({},x,{updatedBy:S.email||""}));n++}
+      if(!cur||(x.updated||0)>(cur.updated||0)){const y=Object.assign({},x,{updated:Date.now(),updatedBy:S.email||""});await pcol().doc(x.id).set(y);libLocal(x.id,y);n++}
       await col().doc(x.id).delete()}
     if(n)toast("已把 "+n+" 個商品搬到共用商品庫")}catch(e){console.warn("migrate",e)}finally{migrating=false}}
 function saveProduct(x){PV++;_um=null;x.type="product";x.updated=Date.now();x.updatedBy=S.email||"";const i=S.products.findIndex(y=>y.id===x.id);if(i>=0)S.products[i]=x;else S.products.push(x);render();return writeProd(x.id,clone(x))}
@@ -67,7 +68,7 @@ function genCode(){const A="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";const r=new Uint32
 function stopGate(){[gateUnsub,adminUnsub,memberUnsub].forEach(f=>{try{f&&f()}catch(e){}});gateUnsub=adminUnsub=memberUnsub=null}
 /* 登入後檢查是否已開通；已開通才 start() 讀資料 */
 function checkAccess(u,start){stopGate();
-  if(isAdminUser()){S.isAdmin=true;start();watchApplications();return}
+  if(isAdminUser()){S.isAdmin=true;start();watchApplications();watchRepairs();return}
   S.isAdmin=false;S.mode="gate";S.gate={state:"loading"};render();
   memberUnsub=FB.fs.collection("members").doc(u.uid).onSnapshot(ms=>{const m=ms.exists?ms.data():null;
     if(m&&m.active){stopGate();S.gate=null;start();return}
@@ -122,7 +123,7 @@ function vAdmin(){if(!S.isAdmin)return `<div class="empty">只有管理員可以
       return `<tr><td><b>${esc(r.name||"")}</b><div class="sub">${esc(r.email||"")}${known?"":` <span class="tag r">非系統帳號</span>`}</div></td><td>${esc(r.phone||"")}</td><td class="sub">${esc(String(r.createdAt||"").slice(0,16).replace("T"," "))}</td>
       <td><span class="tag" style="${c}">${t}</span>${r.status==="approved"&&S.rcodes&&S.rcodes[r.id]?`<div style="margin-top:4px;font:700 16px monospace;letter-spacing:3px">${esc(S.rcodes[r.id])}</div>`:""}</td>
       <td style="white-space:nowrap">${r.status==="pending"||r.status==="approved"?`<button class="btn sm p" data-act="rstApprove" data-id="${r.id}">${r.status==="approved"?"重新產生確認碼":"核准並產生確認碼"}</button><button class="btn sm ghost" data-act="rstReject" data-id="${r.id}">不通過</button>`:""}</td></tr>`}).join(""):`<tr><td colspan="5" class="empty">目前沒有申請</td></tr>`}</tbody></table></div></div>
-    <div class="hint" style="margin-top:8px">對方輸入正確確認碼後，系統會寄 Firebase 官方的重設密碼信到他的 Email，由他自己設定新密碼（你不會知道他的密碼）。確認碼只在產生當下顯示，請立刻傳給對方。</div>`})()}`}
+    <div class="hint" style="margin-top:8px">對方輸入正確確認碼後，系統會寄 Firebase 官方的重設密碼信到他的 Email，由他自己設定新密碼（你不會知道他的密碼）。確認碼只在產生當下顯示，請立刻傳給對方。</div>`})()}${vRepairs()}`}
 async function admAction(a,uid){const ap=(S.apps||[]).find(x=>x.uid===uid)||{};
   if(a==="admApprove"){const code=genCode();await FB.fs.collection("codes").doc(uid).set({code,email:ap.email||"",createdAt:new Date().toISOString()});
     await FB.fs.collection("applications").doc(uid).update({status:"approved",approvedAt:new Date().toISOString()});
@@ -141,7 +142,7 @@ async function initStore(){
     try{await FB.fs.enablePersistence({synchronizeTabs:true})}catch(e){}
   }catch(e){S.mode="setup";S.cfgErr=String(e.message||e);render();return}
   FB.auth.onAuthStateChanged(u=>{
-    if(unsub){unsub();unsub=null}S.tourChecked=false;if(punsub){punsub();punsub=null}if(needUnsub){needUnsub();needUnsub=null}S.sharedOK=false;S.itemsSynced=false;S.sharedProducts=[];S.ownProducts=[];
+    if(unsub){unsub();unsub=null}S.tourChecked=false;if(repUnsub){repUnsub();repUnsub=null}S.repairs=[];S.libReady=false;clearTimeout(LIB.t);LIB.need=LIB.busy=LIB.err="";libBar();if(needUnsub){needUnsub();needUnsub=null}S.sharedOK=false;S.itemsSynced=false;S.sharedProducts=[];S.ownProducts=[];
     if(!u){stopGate();S.isAdmin=false;S.mode="login";S.uid=null;S.clients=[];S.invReport=null;S.profile=clone(DEF_PROFILE);setSync("未登入");render();return}
     S.uid=u.uid;S.email=u.email;
     checkAccess(u,()=>{S.mode="cloud";S.loaded=false;setSync("同步中…");render();
@@ -153,8 +154,7 @@ async function initStore(){
       if(!snap.metadata.fromCache){S.itemsSynced=true;clearTimeout(timer);setSync()}else if(!S.loaded)setSync("離線資料（連上網路後自動同步）");
       S.loaded=true;reportNeeds();if(!M)render();if(!S.tourChecked&&!snap.metadata.fromCache){S.tourChecked=true;maybeAutoTour(FB.auth.currentUser)}
     },err=>{clearTimeout(timer);setSync("⚠ 同步錯誤："+(err.code||""));S.loaded=true;render()});
-    punsub=pcol().onSnapshot(snap=>{S.sharedOK=true;S.sharedProducts=snap.docs.map(d=>Object.assign({},d.data(),{id:d.id}));mergeProducts();migrateProducts();reportNeeds();if(!M&&S.loaded)render()},
-      err=>{console.warn("共用商品庫未開放：",err&&err.code);S.sharedOK=false;mergeProducts();if(!M&&S.loaded)render()});
+    libStart();
     });
   });
 }
