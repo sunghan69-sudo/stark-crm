@@ -1,17 +1,17 @@
-# Graph Report - stark-crm  (2026-12-20)
+# Graph Report - stark-crm  (2026-12-21)
 
 ## Corpus Check
-- 29 files · ~18,917 words
+- 29 files · ~19,334 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 5 file(s) not represented in the graph (top: (none) 2, .rules 1, .gs 1)
 
 ## Summary
-- 672 nodes · 1199 edges · 36 communities (31 shown, 5 thin omitted)
-- Extraction: 95% EXTRACTED · 5% INFERRED · 0% AMBIGUOUS · INFERRED: 65 edges (avg confidence: 0.85)
+- 695 nodes · 1251 edges · 36 communities (31 shown, 5 thin omitted)
+- Extraction: 95% EXTRACTED · 5% INFERRED · 0% AMBIGUOUS · INFERRED: 66 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `0aa8e996`
+- Built from commit: `87f6357c`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -55,13 +55,13 @@
 1. `active()` - 25 edges
 2. `open()` - 18 edges
 3. `render()` - 18 edges
-4. `initStore()` - 15 edges
-5. `sheetHtml()` - 14 edges
+4. `sheetHtml()` - 14 edges
+5. `initStore()` - 14 edges
 6. `with` - 13 edges
 7. `vMarket()` - 11 edges
-8. `deathSec()` - 11 edges
-9. `vInv()` - 11 edges
-10. `openShareDialog()` - 11 edges
+8. `vProducts()` - 11 edges
+9. `deathSec()` - 11 edges
+10. `vInv()` - 11 edges
 
 ## Surprising Connections (you probably didn't know these)
 - `史塔克客戶管理系統（STARK CRM）程式結構` --references--> `initStore()`  [INFERRED]
@@ -114,15 +114,15 @@ Nodes (44): 史塔克客戶管理系統（STARK CRM）程式結構, ageAtD(), ag
 
 ### Community 11 - "02-store.js"
 Cohesion: 0.08
-Nodes (34): admAction(), AUTH_ERR, checkAccess(), col(), delClient(), delProduct(), FILTERS, fixPua() (+26 more)
+Nodes (36): admAction(), AUTH_ERR, checkAccess(), col(), dataStats(), delClient(), delProduct(), FILTERS (+28 more)
 
 ### Community 12 - "史塔克客戶管理系統 Stark Insurance CRM"
 Cohesion: 0.20
 Nodes (9): 功能, 史塔克客戶管理系統 Stark Insurance CRM, 專案結構, 從 claude.ai 版本搬資料, 注意, 第一步：建立 Firebase（雲端資料庫，免費，約 10 分鐘）, 第三步：在手機安裝 APK, 第二步：放上 GitHub（自動編譯 APK＋架設網頁版） (+1 more)
 
 ### Community 13 - "05-products.js"
-Cohesion: 0.12
-Nodes (36): agoTxt(), baseName(), cleanProdName(), CO_MAP, coKey(), computeFromProduct(), COS_BASE, cosList() (+28 more)
+Cohesion: 0.08
+Nodes (55): agoTxt(), askBox(), baseName(), cleanProdName(), CO_MAP, coKey(), computeFromProduct(), COS_BASE (+47 more)
 
 ### Community 16 - "01-core.js"
 Cohesion: 0.05
@@ -211,16 +211,16 @@ Nodes (5): if, name, needs, runs-on, android
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `active()` connect `04-client.js` to `03-views.js`, `06-report.js`, `01-core.js`, `08-modules.js`, `pd`, `num`, `sheetHtml`?**
-  _High betweenness centrality (0.282) - this node is a cross-community bridge._
+  _High betweenness centrality (0.285) - this node is a cross-community bridge._
 - **Are the 22 inferred relationships involving `active()` (e.g. with `annualSum()` and `cov()`) actually correct?**
   _`active()` has 22 INFERRED edges - model-reasoned connections that need verification._
 - **Should `03-views.js` be split into smaller, more focused modules?**
   _Cohesion score 0.06597222222222222 - nodes in this community are weakly interconnected._
 - **Why does `render()` connect `03-views.js` to `05-products.js`, `08-modules.js`, `vInv`, `loadCircs`, `vCarHome`?**
-  _High betweenness centrality (0.163) - this node is a cross-community bridge._
+  _High betweenness centrality (0.194) - this node is a cross-community bridge._
 - **Are the 13 inferred relationships involving `render()` (e.g. with `vAdmin()` and `vCard()`) actually correct?**
   _`render()` has 13 INFERRED edges - model-reasoned connections that need verification._
 - **Should `04-client.js` be split into smaller, more focused modules?**
   _Cohesion score 0.07017543859649122 - nodes in this community are weakly interconnected._
 - **Why does `vProducts()` connect `05-products.js` to `03-views.js`?**
-  _High betweenness centrality (0.071) - this node is a cross-community bridge._
+  _High betweenness centrality (0.105) - this node is a cross-community bridge._
