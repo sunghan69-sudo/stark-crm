@@ -107,6 +107,43 @@ function polForm(p){
     <label class="w3">備註<textarea class="inp" name="note" rows="2">${esc(p.note)}</textarea></label>
   </div><div class="row" style="margin-top:16px">${p._new?"":`<button type="button" class="btn d" data-act="delPol" data-pid="${p.id}">刪除保單</button>`}<span class="sp"></span><button type="button" class="btn" data-act="cancelPol">返回</button><button class="btn p" type="submit">儲存保單</button></div></form>`;
 }
+/* ===== 健檢報表前的核對：每位客戶第一次（或保單變動後）按健檢時才做，不會全面執行 ===== */
+function chkSkip(p){return /豁免/.test(p.product||"")||/產物|產險/.test(polCo(p))||/汽機車|強制險|車體/.test(p.product||"")}
+function cathayHas(c,p){const no=String(p.policyNo||"").trim();if(!no)return false;return !!cathayOf(c,(c.policies||[]).filter(q=>String(q.policyNo||"").trim()===no))}
+function chkHash(o){const t=JSON.stringify(Object.keys(o).sort().map(k=>[k,o[k]]));let h=0;for(let i=0;i<t.length;i++)h=(h*31+t.charCodeAt(i))|0;return String(h)}
+/* 同商品、同保額、報表數字也相同，90 天內別的客戶已對照過就沿用，不重複花 Gemini 額度 */
+function chkReuse(p,h){const lim=Date.now()-90*864e5;for(const c of S.clients)for(const x of ((c.finfoCheck||{}).items||[]))if(x.h===h&&x.found&&x.product===p.product&&x.sum===(p.sumText||"")&&(x.t||0)>lim)return clone(x);return null}
+/* 不花錢的自動檢查：回傳 [{p,lv:"bad"|"warn",t}] */
+function localCheck(c){const out=[],ps=(c.policies||[]).filter(active),seen={};const add=(p,lv,t)=>out.push({p,lv,t});
+  ps.forEach(p=>{const no=String(p.policyNo||"").trim();if(no){const k=[no,stripCode(p.product||""),p.sumText||"",p.start||"",p.target||""].join("|");if(seen[k])add(p,"bad","同一張保單號碼重複登錄，保障會被加兩次");seen[k]=1}
+    if(chkSkip(p)||cathayHas(c,p))return;const pr=matchProduct(p);
+    if(unitClash(p,pr))add(p,"bad","這個商品以「單位」計算，保額欄卻是「"+(p.sumText||"")+"」，請改成幾單位");
+    if(!String(p.sumText||"").trim())add(p,"bad","沒有填保額或計畫，保障算不出來");
+    if(!p.start)add(p,"warn","沒有投保日期，無法判斷條款版本");
+    if(!pr)add(p,"warn","商品庫還沒有這個商品的條款，只顯示保單上填的金額");else if(pr.status!=="已核對")add(p,"warn","商品庫的條款還是草稿，沒有核對過");
+    else if((pr.rules||[]).some(r=>r.mode)&&String(p.sumText||"").trim()&&!Object.keys(computeFromProduct(p,pr)).length&&!unitClash(p,pr))add(p,"bad","保額或計畫「"+p.sumText+"」對不到條款，算不出保障");
+    const v=policyCovd(p);for(const k in v){const r=parseRange(v[k]);if(!r)continue;const day=/^(a|i|k)_(hosp|disc|icu|burn|opd|home|pre)$|^r_room/.test(k);if(r.max>(day?50000:1e8)){add(p,"bad","「"+covName(k)+"」算出 "+v[k]+"，金額不合理");break}}});
+  return out}
+function covName(k){for(const g of COVD)for(const i of g[1])if(i[0]===k)return g[0]+"／"+i[1];return k}
+function chkDone(c){const f=c.finfoCheck;return !!(f&&f.sig===finfoSig(c))}
+function preReport(mem,go){const ms=()=>mem.map(x=>cById(x.id)||x);
+  if(ms().every(c=>chkDone(c)&&!localCheck(c).some(x=>x.lv==="bad")&&!c.finfoCheck.items.some(x=>x.found&&!x.ok))&&S.products.length)return go(ms());
+  const box=document.createElement("div");document.getElementById("modalRoot").appendChild(box);let busy="",stopMsg="";
+  const canAI=()=>!!(window.StarkAI&&window.StarkAI.search&&getCfg());
+  const draw=()=>{if(!box.isConnected)return;const cs=ms(),todo=cs.filter(c=>!chkDone(c));const lib=S.products.length>0;let nb=0;
+    const body=cs.map(c=>{const lc=localCheck(c),f=c.finfoCheck,it=chkDone(c)?f.items||[]:[];const df=it.filter(x=>x.found&&!x.ok),nf=it.filter(x=>!x.found);const bad=lc.filter(x=>x.lv==="bad"),wn=lc.filter(x=>x.lv==="warn");nb+=bad.length+df.length;
+      const row=(ic,n,t)=>`<div class="ckr"><span>${ic}</span><div><b>${esc(stripCode(n||""))}</b><div class="sub">${t}</div></div></div>`;
+      return `<div class="ckc"><div class="ckh">${esc(c.name)}<span class="sub">${chkDone(c)?"上次核對 "+finfoWhen(f.at):"還沒核對過"}</span></div>${bad.map(x=>row("⛔",x.p.product,esc(x.t))).join("")}${df.map(x=>row("⚠️",x.product,(x.diffs||[]).map(d=>`${esc(d.item)}：報表 ${esc(d.ours||"—")} ／ 查到 ${esc(d.finfo||"—")}`).join("<br>")+(x.note?`<br>${esc(x.note)}`:"")+(x.url?`<br><a href="${esc(x.url)}" target="_blank" rel="noopener">看來源</a>`:""))).join("")}${wn.length+nf.length?`<details><summary class="sub">其他提醒 ${wn.length+nf.length} 項</summary>${wn.map(x=>row("❓",x.p.product,esc(x.t))).join("")}${nf.map(x=>row("❓",x.product,esc(x.note||"網站查不到金額，請以保單為準"))).join("")}</details>`:""}${!bad.length&&!df.length?`<div class="sub" style="padding:4px 0">${chkDone(c)?"✅ 沒有發現錯誤":"基本檢查沒有發現錯誤，還沒跟條款網站核對"}</div>`:""}</div>`}).join("");
+    box.innerHTML=`<div class="mask"><div class="modal sm" style="max-width:520px"><div class="mh"><b>🔎 健檢前先核對資料</b><button class="btn ghost x" data-x>✕</button></div><div class="mb">
+      ${lib?"":`<div class="ckr"><span>⛔</span><div><b>這台裝置還沒載入商品庫</b><div class="sub">請先關閉這個視窗，按「同意更新」，否則保障會漏掉一大半。</div></div></div>`}
+      ${todo.length&&lib?`<div class="sub" style="margin-bottom:8px">第一次看${cs.length>1?"這些客戶":"這位客戶"}的健檢（或保單有變動）。Gemini 會上 Finfo 與條款資料核對每張保單，通常要一兩分鐘。</div>`:""}${stopMsg?`<div class="sub" style="color:var(--bad);margin-bottom:8px">${esc(stopMsg)}</div>`:""}${body}</div>
+      <div class="mf" style="flex-wrap:wrap;gap:8px"><button class="btn" data-go ${busy?"disabled":""}>${nb||!lib?"仍要看報表（有錯誤）":"看報表"}</button><span class="sp"></span>${todo.length&&lib?`<button class="btn p" data-run ${busy||!canAI()?"disabled":""}>${busy?esc(busy):canAI()?"開始核對":"Gemini 尚未設定"}</button>`:""}</div></div></div>`;
+    box.querySelector("[data-x]").onclick=()=>box.remove();box.querySelector("[data-go]").onclick=()=>{box.remove();go(ms())};
+    const rb=box.querySelector("[data-run]");if(rb)rb.onclick=run};
+  const run=async()=>{if(S.finfoBusy){toast("正在核對另一位客戶，請稍候");return}stopMsg="";const td=ms().filter(c=>!chkDone(c));
+    for(const c of td){if(!box.isConnected)return;busy="核對 "+c.name+"…";draw();let ok=false;try{ok=await runFinfoCheck(c,true,t=>{busy="核對 "+c.name+" "+(t||"");const b=box.querySelector("[data-run]");if(b)b.textContent=busy})}catch(e){console.warn("precheck",e)}if(!ok){stopMsg="Gemini 核對沒有完成（額度不足或連線問題），可稍後再試。";break}}
+    busy="";draw()};
+  draw()}
 /* ===== Finfo 對照（單一客戶）：Gemini 上網讀 Finfo 商品頁，比對報表算出的數字；保單沒變動就反灰 ===== */
 function finfoSig(c){const t=(c.policies||[]).filter(active).map(p=>[p.product||"",p.sumText||"",p.status||""].join("|")).sort().join("\n");let h=0;for(let i=0;i<t.length;i++)h=(h*31+t.charCodeAt(i))|0;return String(h)}
 function finfoWhen(at){const d=new Date(at);return ds(d)+" "+String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0")}
@@ -117,30 +154,33 @@ function finfoBox(c){const f=c.finfoCheck;if(!f)return "";const changed=f.sig!==
   <details style="margin-top:4px"${bad?" open":""}><summary class="sub" style="cursor:pointer">對照明細</summary><table class="tbl" style="margin-top:6px"><tbody>${it.map(x=>`<tr><td style="width:24px">${x.ok?"✅":x.found?"⚠️":"❓"}</td><td class="nm">${esc(stripCode(x.product))}<div class="sub">${esc(x.sum||"")}${x.url?` ・<a href="${esc(x.url)}" target="_blank" rel="noopener">Finfo 頁面</a>`:""}</div></td><td>${x.ok?`<span class="sub">與 Finfo 一致</span>`:(x.diffs||[]).length?(x.diffs||[]).map(d=>`<div class="sub"><b>${esc(d.item)}</b>：報表 ${esc(d.ours||"—")} ／ Finfo ${esc(d.finfo||"—")}</div>`).join(""):`<span class="sub">${esc(x.note||"Finfo 查不到此商品")}</span>`}${x.ok||!x.note||!(x.diffs||[]).length?"":`<div class="sub">${esc(x.note)}</div>`}</td></tr>`).join("")}</tbody></table></details>`}
 function finfoPrompt(p,ours){const lab=k=>{for(const g of COVD)for(const i of g[1])if(i[0]===k)return g[0]+"／"+i[1];return k};
   const o=Object.keys(ours).map(k=>`- ${lab(k)}：${ours[k]}`).join("\n")||"（報表目前沒有算出數字）";
-  return `你是台灣保險資料查核員。請用 Google 搜尋 Finfo（finfo.tw）上這張保單的商品頁，讀取「理賠項目」在下列保額／計畫下的給付金額。
+  return `你是台灣保險資料查核員。請用 Google 搜尋 Finfo（finfo.tw）上這張保單的商品頁，讀取「理賠項目」在下列保額／計畫下的給付金額；Finfo 看不到金額時，改讀保險公司官方條款。
 保險公司：${polCo(p)}
 商品名稱：${p.product}
 保額欄：${p.sumText||"（空白）"}
+投保日期：${p.start||"（空白）"}（請選投保當時適用的版本）
 我們報表依條款算出的數字：
 ${o}
-請逐項比對 Finfo 的理賠項目：金額不同、或 Finfo 有而報表漏掉的主要給付，列進 diffs（文字註記類若意思相同視為一致）。若 Finfo 找不到這個商品（或版本），found=false。
+只能依實際搜尋到的內容判斷，看不到金額就寫 found=false，不可憑印象或推測。請逐項比對 Finfo 的理賠項目：金額不同、或 Finfo 有而報表漏掉的主要給付，列進 diffs（文字註記類若意思相同視為一致）。若 Finfo 找不到這個商品（或版本），found=false。
 只回傳一個 JSON：{"found":true,"url":"Finfo 商品頁網址（實際看到的才填）","ok":true,"diffs":[{"item":"項目","ours":"報表數字","finfo":"Finfo 數字"}],"note":"需人判斷之處（40字內）"}`}
-async function runFinfoCheck(c0){if(S.finfoBusy)return;if(!(window.StarkAI&&window.StarkAI.search&&getCfg())){toast("Gemini 尚未設定（Firebase AI Logic），無法對照");return}
-  const c=liveC(cById(c0.id)||c0);const seen=new Set();const ps=(c.policies||[]).filter(active).filter(p=>{if(!p.product)return false;const k=p.product+"|"+(p.sumText||"");if(seen.has(k))return false;seen.add(k);return true});
-  if(!ps.length){toast("這位客戶沒有可對照的有效保單");return}
+async function runFinfoCheck(c0,quiet,onProg){if(S.finfoBusy)return;if(!(window.StarkAI&&window.StarkAI.search&&getCfg())){toast("Gemini 尚未設定（Firebase AI Logic），無法對照");return}
+  const c=liveC(cById(c0.id)||c0);const seen=new Set();const ps=(c.policies||[]).filter(active).filter(p=>{if(!p.product||chkSkip(p)||cathayHas(c,p))return false;const k=p.product+"|"+(p.sumText||"");if(seen.has(k))return false;seen.add(k);return true});
+  if(!ps.length&&!quiet){toast("這位客戶沒有可對照的有效保單");return}
   let models=["gemini-flash-latest","gemini-3.6-flash","gemini-3.5-flash","gemini-2.5-flash"];const custom=lsGet("stark-ai-model")||"";if(custom)models=[custom].concat(models);
-  const redraw=()=>{if(M&&M.c&&M.c.id===c.id&&M.tab==="cov")drawModal()};
+  const redraw=()=>{if(onProg)onProg(S.finfoProg);if(M&&M.c&&M.c.id===c.id&&M.tab==="cov")drawModal()};
   S.finfoBusy=c.id;S.finfoProg="0/"+ps.length;redraw();const items=[];let i=0,stop=false;
-  const work=async()=>{while(i<ps.length&&!stop){const n=i,p=ps[i++];const pr=matchProduct(p);const ours=pr&&pr.status==="已核對"?computeFromProduct(p,pr):{};
+  const work=async()=>{while(i<ps.length&&!stop){const n=i,p=ps[i++];const ours=policyCovd(p);const h=chkHash(ours);const hit=chkReuse(p,h);
+    if(hit){items.push(Object.assign({},hit,{n}));S.finfoProg=items.length+"/"+ps.length;redraw();continue}
     try{const r=await window.StarkAI.search(getCfg(),models,finfoPrompt(p,ours));const t=String(r.text||"").replace(/```(json)?/g,"");const d=JSON.parse(t.slice(t.indexOf("{"),t.lastIndexOf("}")+1));
-      items.push({n,product:p.product,sum:p.sumText||"",url:tlSafe(d.url),found:!!d.found,ok:!!(d.found&&d.ok&&!(d.diffs||[]).length),diffs:(d.diffs||[]).slice(0,8).map(x=>({item:String(x.item||"").slice(0,30),ours:String(x.ours||"").slice(0,40),finfo:String(x.finfo||"").slice(0,60)})),note:String(d.note||"").slice(0,80)})}
+      items.push({n,h,t:Date.now(),product:p.product,sum:p.sumText||"",url:tlSafe(d.url),found:!!d.found,ok:!!(d.found&&d.ok&&!(d.diffs||[]).length),diffs:(d.diffs||[]).slice(0,8).map(x=>({item:String(x.item||"").slice(0,30),ours:String(x.ours||"").slice(0,40),finfo:String(x.finfo||"").slice(0,60)})),note:String(d.note||"").slice(0,80)})}
     catch(e){const m=String(e&&e.message||e);if(/prepay|credits|billing|quota|429|RESOURCE_EXHAUSTED|PERMISSION|api-not-enabled/i.test(m)){stop=true;toast(scanErr(e))}items.push({n,product:p.product,sum:p.sumText||"",found:false,ok:false,diffs:[],note:"查詢失敗，可稍後重試"})}
     S.finfoProg=items.length+"/"+ps.length;redraw()}};
   try{await Promise.all([work(),work(),work()])}finally{S.finfoBusy=null;S.finfoProg=""}
   if(stop&&items.length<ps.length){redraw();toast("Gemini 額度不足或請求過多，Finfo 對照已中斷，未儲存結果");return}
+  if(quiet&&ps.length&&items.filter(x=>x.note==="查詢失敗，可稍後重試").length>ps.length/2)return false;
   const fc={at:Date.now(),sig:finfoSig(c),items:items.sort((a,b)=>(a.ok-b.ok)||(a.n-b.n)).map(({n,...x})=>x)};
   const base=clone(cById(c.id)||c);base.finfoCheck=fc;await saveClient(base);if(M&&M.c&&M.c.id===c.id)M.c.finfoCheck=clone(fc);redraw();
-  const bad=items.filter(x=>!x.ok).length;toast(bad?`Finfo 對照完成：${bad} 項需確認`:"Finfo 對照完成：全部一致")}
+  if(quiet)return true;const bad=items.filter(x=>!x.ok).length;toast(bad?`Finfo 對照完成：${bad} 項需確認`:"Finfo 對照完成：全部一致")}
 function mCov(){
   const c=M.c;const v=cov(c);
   const fam=c.family?S.clients.filter(x=>x.family===c.family):[c];

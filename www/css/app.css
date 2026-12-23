@@ -640,3 +640,9 @@ div.coqa{cursor:default}
 @media (max-width:900px){#libBar{left:12px;right:12px;bottom:calc(76px + env(safe-area-inset-bottom,0px));max-width:none}}
 body.gate #libBar,body.nav-open #libBar,body:has(.mask) #libBar{display:none}
 body:has(#libBar) .main{padding-bottom:220px}
+
+/* 健檢前核對視窗 */
+.ckc{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:10px}
+.ckh{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-weight:700;margin-bottom:4px}
+.ckr{display:flex;gap:8px;padding:7px 0;border-top:1px solid var(--line);line-height:1.5}
+.ckr>div{min-width:0;overflow-wrap:anywhere}

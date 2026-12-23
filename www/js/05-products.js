@@ -40,7 +40,9 @@ function planNorm(x){return String(x||"").toUpperCase().replace(/\s/g,"").replac
 function planNum(x){const m=planNorm(x).match(/^(?:計畫|PLAN|HS-?|方案)?([A-Z]{0,2}\d+)$/);return m?m[1]:null}
 function planHit(text,plan){const T=planNorm(text),P=planNorm(plan);if(!P)return false;let i=T.indexOf(P);while(i>=0){const nx=T[i+P.length],pv=i>0?T[i-1]:"";const badN=/\d/.test(P.slice(-1))&&nx&&/[\d.]/.test(nx),badP=/^[\d.]/.test(P)&&pv&&/[\d.]/.test(pv);if(!badN&&!badP)return true;i=T.indexOf(P,i+1)}
   const n=planNum(plan);if(n){const re=new RegExp("(?:計畫|PLAN|HS-?|方案)"+n.replace(/[-]/g,"\\-")+"(?![0-9])");if(re.test(T))return true}return false}
-function computeFromProduct(p,pr){const base=policyBase(p);const t=String(p.sumText||"");const rules=(pr.rules||[]);
+/* 以「單位」計價的商品，保額欄卻填金額（例：60萬）→ 不可相乘，否則會變成幾百萬「萬」 */
+function unitClash(p,pr){const t=String(p.sumText||"");return !!(pr&&/單位/.test(pr.basis||"")&&/[萬元]/.test(t)&&!/單位|計[畫劃]/.test(t)&&(policyBase(p)||0)>=1000&&(pr.rules||[]).some(r=>r.mode==="mult"&&num(r.a)>=100))}
+function computeFromProduct(p,pr){if(unitClash(p,pr))return {};const base=policyBase(p);const t=String(p.sumText||"");const rules=(pr.rules||[]);
   const NOPLAN=/^(預設|全部|全計畫|不限|一般|通用)$/;const rs=rules.map(r=>NOPLAN.test(String(r.plan||"").trim())?Object.assign({},r,{plan:""}):r);let planned=rs.filter(r=>r.plan&&planHit(t,r.plan));if(!planned.length)planned=rs.filter(r=>r.plan&&planHit(String(p.product||""),r.plan));const use=rs.filter(r=>!r.plan||planned.includes(r));const out={};
   use.forEach(r=>{if(!r.key||!r.mode)return;let v="";
     if(r.mode==="mult"&&base!=null&&num(r.a))v=fmtAmt(base*num(r.a));
