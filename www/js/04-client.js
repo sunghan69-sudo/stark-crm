@@ -249,8 +249,10 @@ function noteShort(t,p,Y){t=String(t||"").replace(/\s+/g,"").trim();if(!t)return
 function noteHtml(p){return p.notes.some(n=>n.t)?`<span class="rck" title="${esc(p.notes.map(n=>n.t).join("、"))}">✓</span>`:""}
 function mergeParts(raw){let mn=0,mx=0,has=false;const notes=[];raw.forEach(v=>String(v.t).split(/\s*[+＋]\s*/).forEach(part=>{part=part.trim();if(!part)return;let r=parseRange(part);const k2=v.usd?usdRate():1;if(!r){const sh=noteShort(part,v.p);if(sh.r)r=sh.r;else if(sh.v!=null)r={min:sh.v,max:sh.v};else part=sh.t}if(r){mn+=r.min*k2;mx+=r.max*k2;has=true}else{const ex=notes.find(n=>n.t===part);if(ex){if(v.src&&!ex.src.includes(v.src))ex.src.push(v.src)}else notes.push({t:part,src:v.src?[v.src]:[]})}}));
   return {num:has?fmtRange({min:mn,max:mx}):"",notes}}
+/* 重大疾病已依條款改列「重大疾病暨特定傷病」或「重大傷病」時，不再用粗略欄位重複帶出 */
+function ciMoved(c,k){return k==="c_ci"&&["c_cisp","c_major"].some(x=>rawCov(c,c.policies||[],x).length)}
 function covParts(c,k){let raw=[];const d=(c.covDetail||{})[k];
-  if(d!=null&&d!=="")raw=[{t:String(d),usd:false,src:""}];else{raw=rawCov(c,c.policies||[],k);if(!raw.length){const a=covAuto(c)[k];if(a)raw=[{t:a,usd:false,src:""}]}}
+  if(d!=null&&d!=="")raw=[{t:String(d),usd:false,src:""}];else{raw=rawCov(c,c.policies||[],k);if(!raw.length&&!ciMoved(c,k)){const a=covAuto(c)[k];if(a)raw=[{t:a,usd:false,src:""}]}}
   return mergeParts(raw)}
 /* 年金／生存金排程 */
 function annuitySchedule(members){const rows=[];members.forEach(c=>(c.policies||[]).filter(active).forEach(p=>{const pr=matchProduct(p);if(!pr||!(pr.annuity||[]).length)return;
