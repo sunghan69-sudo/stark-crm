@@ -1,17 +1,17 @@
 # Graph Report - stark-crm  (2026-12-23)
 
 ## Corpus Check
-- 29 files · ~19,352 words
+- 29 files · ~19,560 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 5 file(s) not represented in the graph (top: (none) 2, .rules 1, .gs 1)
 
 ## Summary
-- 696 nodes · 1254 edges · 36 communities (31 shown, 5 thin omitted)
-- Extraction: 95% EXTRACTED · 5% INFERRED · 0% AMBIGUOUS · INFERRED: 66 edges (avg confidence: 0.85)
+- 705 nodes · 1282 edges · 36 communities (31 shown, 5 thin omitted)
+- Extraction: 95% EXTRACTED · 5% INFERRED · 0% AMBIGUOUS · INFERRED: 67 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `64603cd8`
+- Built from commit: `02c1509f`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -52,16 +52,16 @@
 - android
 
 ## God Nodes (most connected - your core abstractions)
-1. `active()` - 25 edges
+1. `active()` - 26 edges
 2. `open()` - 18 edges
 3. `render()` - 18 edges
 4. `sheetHtml()` - 14 edges
 5. `initStore()` - 14 edges
 6. `with` - 13 edges
 7. `vMarket()` - 11 edges
-8. `vProducts()` - 11 edges
-9. `deathSec()` - 11 edges
-10. `vInv()` - 11 edges
+8. `runFinfoCheck()` - 11 edges
+9. `vProducts()` - 11 edges
+10. `deathSec()` - 11 edges
 
 ## Surprising Connections (you probably didn't know these)
 - `史塔克客戶管理系統（STARK CRM）程式結構` --references--> `initStore()`  [INFERRED]
@@ -90,7 +90,7 @@ Nodes (60): vAdmin(), cardText(), claimText(), FRAC_BONES, FRAC_DEG, fracSel(), 
 
 ### Community 3 - "04-client.js"
 Cohesion: 0.07
-Nodes (49): active(), isHead(), annuitySchedule(), applyId(), cathayOf(), ciMoved(), commitM(), covAuto() (+41 more)
+Nodes (57): active(), isHead(), annuitySchedule(), applyId(), cathayHas(), cathayOf(), chkDone(), chkHash() (+49 more)
 
 ### Community 4 - "open"
 Cohesion: 0.20
@@ -122,7 +122,7 @@ Nodes (9): 功能, 史塔克客戶管理系統 Stark Insurance CRM, 專案結構
 
 ### Community 13 - "05-products.js"
 Cohesion: 0.08
-Nodes (55): agoTxt(), askBox(), baseName(), cleanProdName(), CO_MAP, coKey(), computeFromProduct(), COS_BASE (+47 more)
+Nodes (56): agoTxt(), askBox(), baseName(), cleanProdName(), CO_MAP, coKey(), computeFromProduct(), COS_BASE (+48 more)
 
 ### Community 16 - "01-core.js"
 Cohesion: 0.05
@@ -211,16 +211,16 @@ Nodes (5): if, name, needs, runs-on, android
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `active()` connect `04-client.js` to `03-views.js`, `06-report.js`, `01-core.js`, `08-modules.js`, `pd`, `num`, `sheetHtml`?**
-  _High betweenness centrality (0.286) - this node is a cross-community bridge._
-- **Are the 22 inferred relationships involving `active()` (e.g. with `annualSum()` and `cov()`) actually correct?**
-  _`active()` has 22 INFERRED edges - model-reasoned connections that need verification._
+  _High betweenness centrality (0.294) - this node is a cross-community bridge._
+- **Are the 23 inferred relationships involving `active()` (e.g. with `annualSum()` and `cov()`) actually correct?**
+  _`active()` has 23 INFERRED edges - model-reasoned connections that need verification._
 - **Should `03-views.js` be split into smaller, more focused modules?**
   _Cohesion score 0.06597222222222222 - nodes in this community are weakly interconnected._
 - **Why does `render()` connect `03-views.js` to `05-products.js`, `08-modules.js`, `vInv`, `loadCircs`, `vCarHome`?**
-  _High betweenness centrality (0.194) - this node is a cross-community bridge._
+  _High betweenness centrality (0.195) - this node is a cross-community bridge._
 - **Are the 13 inferred relationships involving `render()` (e.g. with `vAdmin()` and `vCard()`) actually correct?**
   _`render()` has 13 INFERRED edges - model-reasoned connections that need verification._
 - **Should `04-client.js` be split into smaller, more focused modules?**
-  _Cohesion score 0.06954997077732321 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.06512890094979647 - nodes in this community are weakly interconnected._
 - **Why does `vProducts()` connect `05-products.js` to `03-views.js`?**
-  _High betweenness centrality (0.105) - this node is a cross-community bridge._
+  _High betweenness centrality (0.106) - this node is a cross-community bridge._
