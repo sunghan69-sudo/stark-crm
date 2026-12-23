@@ -233,9 +233,11 @@ function rawCov(c,ps,k){const raw=[];policyGroups(ps.filter(active)).forEach(g=>
     g.items.filter(active).forEach(p=>{const t=String(policyCovd(p)[k]||"").trim();if(t)raw.push({t,usd:isUSD(p),src:stripCode(p.product||""),p})})});return raw}
 function covPartsPs(ps,k,c){return mergeParts(rawCov(c,ps,k))}
 /* 條件型給付文字 → 依條款換成數字或短文字（報表直接顯示，不再用「註」） */
-function paidPrem(p,Y){const st=pd(p.start);if(!st)return 0;const ann=annualRaw(p);if(!ann)return fq(p)===0?num(p.premium):0;const t=today();let y=Y?Y-st.getFullYear()+1:t.getFullYear()-st.getFullYear()+(new Date(t.getFullYear(),st.getMonth(),st.getDate())<=t?1:0);const py=num(p.payYears);y=Math.min(y,py>1?py:20);return Math.max(y,0)*ann}
+function paidPrem(p,Y){const st=pd(p.start);if(!st)return 0;const f0=fq(p);const ann=annualRaw(p)||(num(p.payYears)>1&&f0?num(p.listPremium)*12/f0:0);if(!ann)return fq(p)===0?num(p.premium):0;const t=today();let y=Y?Y-st.getFullYear()+1:t.getFullYear()-st.getFullYear()+(new Date(t.getFullYear(),st.getMonth(),st.getDate())<=t?1:0);const py=num(p.payYears);y=Math.min(y,py>1?py:20);return Math.max(y,0)*ann}
 function noteShort(t,p,Y){t=String(t||"").replace(/\s+/g,"").trim();if(!t)return {t:""};
   const NOADD=/自負額|超過|不予|扣除|以下|未滿|低於|門檻|免賠/;
+  /* 增額壽險：繳費期滿後，當年度保額（單利遞增）與總繳保費取大；繳費期間為總繳保費 */
+  const inc=t.match(/額單利([\d.]+)[%％]/);if(inc&&p){const st=pd(p.start),b=policyBase(p);if(st&&b){const n0=today();const k=Y?Y-st.getFullYear()+1:n0.getFullYear()-st.getFullYear()+(new Date(n0.getFullYear(),st.getMonth(),st.getDate())<=n0?1:0);const v=Math.round(Math.max(paidPrem(p,Y),k>num(p.payYears)?b*(1+parseFloat(inc[1])/100*k):0));if(v)return {v}}}
   if(/(已繳|所繳|實繳|總繳)保(險)?費/.test(t)&&p){const m=t.match(/([\d.]+)\s*倍/);const pc=t.match(/([\d.]+)\s*[%％]/);const k=m?parseFloat(m[1]):(pc?parseFloat(pc[1])/100:1);const v=Math.round(paidPrem(p,Y)*k);if(v)return {v}}
   if(p&&/保(險)?(金)?額/.test(t)&&!NOADD.test(t)){const base=policyBase(p);const pr=[...t.matchAll(/([\d.]+)\s*[%％]/g)].map(m=>parseFloat(m[1])/100);const mu=t.match(/保(險)?(金)?額[^\d]{0,4}([\d.]+)\s*倍/)||t.match(/([\d.]+)\s*倍[^\d]{0,3}(?:基本)?保(?:險)?(?:金)?額/);const mk=mu?parseFloat(mu[3]||mu[1]):null;
     const ok=base!=null&&base>0&&(isUSD(p)||base>=10000);
