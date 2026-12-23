@@ -1,17 +1,17 @@
 # Graph Report - stark-crm  (2026-12-23)
 
 ## Corpus Check
-- 29 files · ~19,560 words
+- 29 files · ~19,587 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 5 file(s) not represented in the graph (top: (none) 2, .rules 1, .gs 1)
 
 ## Summary
-- 705 nodes · 1282 edges · 36 communities (31 shown, 5 thin omitted)
+- 707 nodes · 1287 edges · 36 communities (31 shown, 5 thin omitted)
 - Extraction: 95% EXTRACTED · 5% INFERRED · 0% AMBIGUOUS · INFERRED: 67 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `02c1509f`
+- Built from commit: `f18be983`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -89,8 +89,8 @@ Cohesion: 0.07
 Nodes (60): vAdmin(), cardText(), claimText(), FRAC_BONES, FRAC_DEG, fracSel(), households(), isoD() (+52 more)
 
 ### Community 3 - "04-client.js"
-Cohesion: 0.07
-Nodes (57): active(), isHead(), annuitySchedule(), applyId(), cathayHas(), cathayOf(), chkDone(), chkHash() (+49 more)
+Cohesion: 0.06
+Nodes (59): active(), isHead(), absurdAmt(), annuitySchedule(), applyId(), cathayHas(), cathayOf(), chkDone() (+51 more)
 
 ### Community 4 - "open"
 Cohesion: 0.20
@@ -211,7 +211,7 @@ Nodes (5): if, name, needs, runs-on, android
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `active()` connect `04-client.js` to `03-views.js`, `06-report.js`, `01-core.js`, `08-modules.js`, `pd`, `num`, `sheetHtml`?**
-  _High betweenness centrality (0.294) - this node is a cross-community bridge._
+  _High betweenness centrality (0.296) - this node is a cross-community bridge._
 - **Are the 23 inferred relationships involving `active()` (e.g. with `annualSum()` and `cov()`) actually correct?**
   _`active()` has 23 INFERRED edges - model-reasoned connections that need verification._
 - **Should `03-views.js` be split into smaller, more focused modules?**
@@ -221,6 +221,6 @@ _Questions this graph is uniquely positioned to answer:_
 - **Are the 13 inferred relationships involving `render()` (e.g. with `vAdmin()` and `vCard()`) actually correct?**
   _`render()` has 13 INFERRED edges - model-reasoned connections that need verification._
 - **Should `04-client.js` be split into smaller, more focused modules?**
-  _Cohesion score 0.06512890094979647 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.06351236146632566 - nodes in this community are weakly interconnected._
 - **Why does `vProducts()` connect `05-products.js` to `03-views.js`?**
   _High betweenness centrality (0.106) - this node is a cross-community bridge._
