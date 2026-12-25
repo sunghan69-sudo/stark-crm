@@ -646,3 +646,24 @@ body:has(#libBar) .main{padding-bottom:220px}
 .ckh{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-weight:700;margin-bottom:4px}
 .ckr{display:flex;gap:8px;padding:7px 0;border-top:1px solid var(--line);line-height:1.5}
 .ckr>div{min-width:0;overflow-wrap:anywhere}
+
+/* 熱門商品比較專區 */
+.cmpt{margin:0 0 14px}.cmpt .chip{font-size:15px;padding:8px 18px}
+.cmpw{overflow-x:auto;border:1px solid var(--line);border-radius:10px}
+.cmp{width:100%;border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-nums}
+.cmp th,.cmp td{padding:11px 10px;text-align:center;border-bottom:1px solid var(--line);min-width:118px;background:#fff}
+.cmp tbody tr:last-child>*{border-bottom:0}
+.cmp small{display:block;font-size:12px;font-weight:400;color:var(--muted)}
+.cmp thead th{background:var(--pri);color:#fff;vertical-align:top}.cmp thead small{color:#c9d3e3}.cmp thead b{display:block;font-size:15px}
+.cmp th:first-child{position:sticky;left:0;z-index:1;text-align:left;min-width:112px;width:150px;font-size:14px;font-weight:700;border-right:1px solid var(--line)}
+.cmp tbody th small{display:inline}
+.cmp .key td{font-size:19px;font-weight:900}.cmp .key td small{font-size:12px}
+.cmp .warn{color:var(--bad);font-weight:700}
+.cmp .best{background:#d9f0e4;color:#17573a;font-weight:700;border-radius:6px;padding:3px 9px}
+.cmpk{display:inline-block;width:14px;height:14px;border-radius:4px;background:#d9f0e4;margin-right:6px;vertical-align:-2px}
+.cmpp{margin-top:14px;padding:12px 16px;border-radius:10px;background:var(--soft);color:var(--pri);font-weight:700;line-height:1.7}
+.cmpn{margin:12px 0 0;padding-left:20px;line-height:1.8}
+.cmpg{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:16px}
+.cmpi{margin:0;min-width:0}.cmpi img{width:100%;height:auto;display:block;border:1px solid var(--line);border-radius:10px}
+.cmpi figcaption{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px;font-size:14px}
+@media(max-width:900px){.cmp th,.cmp td{padding:10px 7px;min-width:102px}.cmp th:first-child{min-width:92px;width:92px;font-size:13px}.cmpg{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.cmpi figcaption{flex-direction:column;align-items:flex-start}}

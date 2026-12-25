@@ -54,6 +54,7 @@ window.__bulkPdf=runBulkPdf;
 let PROPS=(()=>{try{return JSON.parse(localStorage.getItem("stark-props")||"null")}catch(e){return null}})(),propsAt=0,propCo="";
 document.addEventListener("input",e=>{if(e.target.id==="propQ"&&!e.isComposing)filterProps()});
 document.addEventListener("compositionend",e=>{if(e.target.id==="propQ")filterProps()});
+let CMP=(()=>{try{return JSON.parse(localStorage.getItem("stark-cmp")||"null")}catch(e){return null}})(),cmpAt=0,cmpId="",cmpHide={};
 let MKTG=(()=>{try{return JSON.parse(localStorage.getItem("stark-mktg")||"null")}catch(e){return null}})(),mktgAt=0,mktgRep="",mktgAmt=1000000;
 
 /* ========== 操作說明影片：新註冊帳號第一次進系統自動播放一次；其他帳號從總覽「🎬 操作說明影片」開啟 ========== */
@@ -114,6 +115,8 @@ document.addEventListener("click",async e=>{
     case "dSearch":S.q="";location.hash="clients";render();setTimeout(()=>{const q=document.getElementById("q");if(q)q.focus()},120);break;
     case "propCo":propCo=el.dataset.v||"";render();break;
     case "cview":CVIEW=el.dataset.v;try{localStorage.setItem("stark-cview",CVIEW)}catch(e){}render();break;
+    case "cmpTab":cmpId=el.dataset.id;render();break;
+    case "cmpCol":cmpToggle(el.dataset.id,+el.dataset.i);break;
     case "mktgRep":mktgRep=el.dataset.id;render();break;
     case "invClear":if(invClearArm>Date.now()){invClearArm=0;S.invReport=null;await writeDoc("invReport",null);toast("已清除投資型報表資料");render()}else{invClearArm=Date.now()+5000;render();setTimeout(()=>{if(S.view==="invrep"&&!M)render()},5100)}break;
     case "invExcl":{if(e&&e.preventDefault)e.preventDefault();const key=el.dataset.cu+"|"+el.dataset.cid;const s=new Set(S.invExclude||[]);s.add(key);S.invExclude=[...s];await writeDoc("invExclude",{type:"meta",keys:S.invExclude});render();toast("已移除這個 CRM 對應");break}

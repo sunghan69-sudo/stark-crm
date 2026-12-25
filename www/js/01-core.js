@@ -12,6 +12,7 @@ const VIEWS=[
   {id:"claims",ic:"🧮",n:"怎麼賠",s:"理賠",more:1},
   {id:"ecard",ic:"🪪",n:"名片",s:"名片",more:1},
   {id:"marketing",ic:"📣",n:"熱賣商品投資型標的",s:"熱賣標的"},
+  {id:"compare",ic:"⚖",n:"熱門商品比較專區",s:"商品比較"},
   {id:"invrep",ic:"💹",n:"投資型績效報表",s:"績效報表"},
   {id:"products",ic:"📚",n:"商品庫",s:"商品庫",more:1},
   {id:"setup",ic:"⚙",n:"設定",s:"設定"},
@@ -150,7 +151,7 @@ function sheetHtml(c,ps,opts){opts=opts||{};
 function lastContactDays(c){const d=pd(c.lastContact);return d?daysBetween(d,today()):9999}
 
 /* ========== 線條圖示（選單、總覽數字卡用；和產物保險業務管理系統同一套） ========== */
-const SVGI={
+const SVGI={scale:'<path d="M12 4v16M8 20h8M5 7h14M5 7l-3 7h6zM19 7l-3 7h6z"/>',
   home:'<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/>',
   doc:'<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/><path d="M10 13h6M10 17h6"/>',
   users:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c1.8.8 3 2.6 3.5 5.2"/>',
@@ -168,5 +169,5 @@ const SVGI={
   logout:'<path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/><path d="M10 16l-4-4 4-4"/><path d="M6 12h10"/>',
   cash:'<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6.5 9.5v.01M17.5 14.5v.01"/>'
 };
-const NAVIC={dashboard:"home",circulars:"doc",clients:"users",cars:"car",reminders:"bell",claims:"calc",ecard:"card",marketing:"mega",invrep:"trend",products:"book",setup:"gear",admin:"shield"};
+const NAVIC={dashboard:"home",circulars:"doc",clients:"users",cars:"car",reminders:"bell",claims:"calc",ecard:"card",marketing:"mega",compare:"scale",invrep:"trend",products:"book",setup:"gear",admin:"shield"};
 function svgIc(n){return SVGI[n]?`<svg class="svi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${SVGI[n]}</svg>`:""}

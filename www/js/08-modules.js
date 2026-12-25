@@ -58,6 +58,31 @@ function vMkt(){loadMktg();const reps=(MKTG&&MKTG.reports)||[];
   <div class="card"><h2>重點摘要</h2><ul style="margin:0;padding-left:20px;line-height:1.9">${(rep.summary||[]).map(t=>`<li>${esc(t)}</li>`).join("")}</ul>
     <div class="hint" style="margin-top:10px">${rep.rateNote?esc(rep.rateNote)+"。":""}預估單位數：台幣＝金額÷淨值；美金＝(金額÷匯率)÷淨值。預估每月配息＝金額×月配息率（未扣任何保單費用）。${rep.note?esc(String(rep.note).replace(/。$/,""))+"。":""}資料來源：${esc(rep.source)}。本資料不構成投資建議，實際依申購日淨值與匯率為準。</div></div>`}
 
+/* ========== 熱門商品比較專區（資料檔 mkt/compare.json，圖卡放 mkt/compare/；新增一組比較只要加資料，不用改程式） ========== */
+async function loadCmp(){if(Date.now()-cmpAt<10*60*1000)return;cmpAt=Date.now();
+  try{const r=await fetch(POS_URL+"compare.json?t="+Math.floor(Date.now()/600000),{cache:"no-store"});if(!r.ok)throw 0;const j=await r.json();const ch=JSON.stringify(j)!==JSON.stringify(CMP);CMP=j;try{localStorage.setItem("stark-cmp",JSON.stringify(j))}catch(e){}if(ch&&S.view==="compare"&&!M)render()}
+  catch(e){cmpAt=0;const b=document.getElementById("cmpWait");if(b)b.innerHTML="<b>讀取失敗</b>請確認網路後重新整理"}}
+function cmpShown(x){const h=cmpHide[x.id]||[];return x.cols.map((c,i)=>i).filter(i=>!h.includes(i))}
+function cmpToggle(id,i){const x=((CMP&&CMP.items)||[]).find(v=>v.id===id);if(!x)return;const h=cmpHide[id]||[];
+  if(h.includes(i))cmpHide[id]=h.filter(v=>v!==i);else{if(cmpShown(x).length<=2){toast("至少留兩個商品才能比較");return}cmpHide[id]=h.concat(i)}
+  const w=document.querySelector(".cmpw"),l=w?w.scrollLeft:0;render();const w2=document.querySelector(".cmpw");if(w2)w2.scrollLeft=l}
+function cmpRow(r,on){const ns=on.map(i=>r.cells[i].n).filter(n=>n!=null);const mx=r.best&&ns.length?Math.max(...ns):null;const all=ns.length===on.length&&ns.every(n=>n===mx);
+  return `<tr class="${r.key?"key":""}"><th scope="row">${esc(r.k)}${r.u?` <small>${esc(r.u)}</small>`:""}</th>${on.map(i=>{const c=r.cells[i];return `<td class="${c.warn?"warn":""}"><span class="${mx!=null&&!all&&c.n===mx?"best":""}">${esc(c.t)}</span>${c.s?`<small>${esc(c.s)}</small>`:""}</td>`}).join("")}</tr>`}
+function vCompare(){loadCmp();const items=(CMP&&CMP.items)||[];
+  const top=`<div class="top"><div><h1>熱門商品比較專區</h1>${CMP?`<div class="sub">最近更新 ${esc(CMP.updated||"")}・共 ${items.length} 組比較</div>`:""}</div></div>`;
+  if(!items.length)return top+`<div class="card empty" id="cmpWait"><b>載入中…</b>正在讀取比較資料</div>`;
+  const x=items.find(v=>v.id===cmpId)||items[0],on=cmpShown(x);
+  const img=g=>{const u=POS_URL+"compare/"+g.f;return `<figure class="cmpi"><a href="${esc(u)}" target="_blank" rel="noopener" data-act="posView" data-src="${esc(u)}"><img src="${esc(u)}" alt="${esc(x.name+" "+g.n)}" loading="lazy" width="1080" height="1350"></a><figcaption><span>${esc(g.n)}${g.inner?`<span class="tag o" style="margin-left:6px">內部／一對一</span>`:""}</span><a class="btn sm" href="${esc(u)}" target="_blank" rel="noopener" download="${esc(x.name+"_"+g.n.replace(/\//g,"-"))}.png">⬇ 下載</a></figcaption></figure>`};
+  return top+`<div class="chips cmpt">${items.map(v=>`<button class="chip ${v.id===x.id?"on":""}" data-act="cmpTab" data-id="${esc(v.id)}">${esc(v.name)}</button>`).join("")}</div>
+  ${x.inner?`<div class="banner">🔒 這張對照表供一對一說明與內部教育使用，請勿公開張貼。</div>`:""}
+  <div class="card"><h2 style="margin:0">${esc(x.title)}</h2><div class="sub" style="margin-top:4px">${esc(x.basis)}｜資料來源 ${esc(x.source)}｜整理日期 ${esc(x.date)}</div>
+    <div class="chips" aria-label="選擇要比較的商品">${x.cols.map((c,i)=>`<button class="chip ${on.includes(i)?"on":""}" aria-pressed="${on.includes(i)}" data-act="cmpCol" data-id="${esc(x.id)}" data-i="${i}">${on.includes(i)?"✓ ":""}${esc(c.co.replace(/人壽$|產物$/,""))} ${esc(c.n)}</button>`).join("")}</div>
+    <div class="cmpw"><table class="cmp"><thead><tr><th></th>${on.map(i=>{const c=x.cols[i];return `<th scope="col"><small>${esc(c.co)}</small><b>${esc(c.n)}</b>${c.p?`<small>${esc(c.p)}</small>`:""}</th>`}).join("")}</tr></thead><tbody>${x.rows.map(r=>cmpRow(r,on)).join("")}</tbody></table></div>
+    ${x.rows.some(r=>r.best)?`<div class="hint" style="margin-top:8px"><span class="cmpk"></span>綠底＝目前勾選的商品中該項最高</div>`:""}
+    <div class="cmpp">${esc(x.point)}</div>
+    <ul class="hint cmpn">${(x.notes||[]).map(t=>`<li>${esc(t)}</li>`).join("")}<li>僅供參考，非商品招攬，實際以各公司保單條款及核保規定為準。</li></ul></div>
+  <div class="card" style="margin-top:14px"><h2 style="margin:0 0 12px">圖卡</h2><div class="cmpg">${(x.images||[]).map(img).join("")}</div></div>`}
+
 /* ========== 投資型客戶報表（僅管理員可見；客戶資料存在自己帳號 users/{uid}/items/invReport，不放進公開的程式碼） ========== */
 function canInv(){return S.mode!=="cloud"||!!S.isAdmin}
 let invQ="",invClearArm=0;
