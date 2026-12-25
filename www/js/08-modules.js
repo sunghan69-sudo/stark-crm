@@ -69,17 +69,17 @@ function cmpToggle(id,i){const x=((CMP&&CMP.items)||[]).find(v=>v.id===id);if(!x
 function cmpRow(r,on){const ns=on.map(i=>r.cells[i].n).filter(n=>n!=null);const mx=r.best&&ns.length?Math.max(...ns):null;const all=ns.length===on.length&&ns.every(n=>n===mx);
   return `<tr class="${r.key?"key":""}"><th scope="row">${esc(r.k)}${r.u?` <small>${esc(r.u)}</small>`:""}</th>${on.map(i=>{const c=r.cells[i];return `<td class="${c.warn?"warn":""}"><span class="${mx!=null&&!all&&c.n===mx?"best":""}">${esc(c.t)}</span>${c.s?`<small>${esc(c.s)}</small>`:""}</td>`}).join("")}</tr>`}
 function vCompare(){loadCmp();const items=(CMP&&CMP.items)||[];
-  const top=`<div class="top"><div><h1>熱門商品比較專區</h1>${CMP?`<div class="sub">最近更新 ${esc(CMP.updated||"")}・共 ${items.length} 組比較</div>`:""}</div></div>`;
+  const top=`<div class="top"><div><h1>熱門商品比較專區</h1>${CMP?`<div class="sub">最近更新 ${esc(CMP.updated||"")}・共 ${items.length} 組</div>`:""}</div></div>`;
   if(!items.length)return top+`<div class="card empty" id="cmpWait"><b>載入中…</b>正在讀取比較資料</div>`;
   const x=items.find(v=>v.id===cmpId)||items[0],on=cmpShown(x);
   const img=g=>{const u=POS_URL+"compare/"+g.f;return `<figure class="cmpi"><a href="${esc(u)}" target="_blank" rel="noopener" data-act="posView" data-src="${esc(u)}"><img src="${esc(u)}" alt="${esc(x.name+" "+g.n)}" loading="lazy" width="1080" height="1350"></a><figcaption><span>${esc(g.n)}${g.inner?`<span class="tag o" style="margin-left:6px">內部／一對一</span>`:""}</span><a class="btn sm" href="${esc(u)}" target="_blank" rel="noopener" download="${esc(x.name+"_"+g.n.replace(/\//g,"-"))}.png">⬇ 下載</a></figcaption></figure>`};
   return top+`<div class="chips cmpt">${items.map(v=>`<button class="chip ${v.id===x.id?"on":""}" data-act="cmpTab" data-id="${esc(v.id)}">${esc(v.name)}</button>`).join("")}</div>
   ${x.inner?`<div class="banner">🔒 這張對照表供一對一說明與內部教育使用，請勿公開張貼。</div>`:""}
   <div class="card"><h2 style="margin:0">${esc(x.title)}</h2><div class="sub" style="margin-top:4px">${esc(x.basis)}｜資料來源 ${esc(x.source)}｜整理日期 ${esc(x.date)}</div>
-    <div class="chips" aria-label="選擇要比較的商品">${x.cols.map((c,i)=>`<button class="chip ${on.includes(i)?"on":""}" aria-pressed="${on.includes(i)}" data-act="cmpCol" data-id="${esc(x.id)}" data-i="${i}">${on.includes(i)?"✓ ":""}${esc(c.co.replace(/人壽$|產物$/,""))} ${esc(c.n)}</button>`).join("")}</div>
-    <div class="cmpw"><table class="cmp"><thead><tr><th></th>${on.map(i=>{const c=x.cols[i];return `<th scope="col"><small>${esc(c.co)}</small><b>${esc(c.n)}</b>${c.p?`<small>${esc(c.p)}</small>`:""}</th>`}).join("")}</tr></thead><tbody>${x.rows.map(r=>cmpRow(r,on)).join("")}</tbody></table></div>
+    ${x.faq?`<div class="cmpq">${x.faq.map((f,i)=>`<div><h3><i>${i+1}</i>${esc(f.q)}</h3><b>${esc(f.a)}</b><p>${esc(f.d)}</p></div>`).join("")}</div>`:`<div class="chips" aria-label="選擇要比較的商品">${x.cols.map((c,i)=>`<button class="chip ${on.includes(i)?"on":""}" aria-pressed="${on.includes(i)}" data-act="cmpCol" data-id="${esc(x.id)}" data-i="${i}">${on.includes(i)?"✓ ":""}${esc(c.co.replace(/人壽$|產物$/,""))} ${esc(c.n)}</button>`).join("")}</div>
+    <div class="cmpw"><table class="cmp"><thead><tr><th></th>${on.map(i=>{const c=x.cols[i];return `<th scope="col"><small>${esc(c.co)}</small><b>${esc(c.n)}</b>${c.p?`<small>${esc(c.p)}</small>`:""}</th>`}).join("")}</tr></thead><tbody>${x.rows.map(r=>cmpRow(r,on)).join("")}</tbody></table></div>`}
     ${x.rows.some(r=>r.best)?`<div class="hint" style="margin-top:8px"><span class="cmpk"></span>綠底＝目前勾選的商品中該項最高</div>`:""}
-    <div class="cmpp">${esc(x.point)}</div>
+    ${x.point?`<div class="cmpp">${esc(x.point)}</div>`:""}
     <ul class="hint cmpn">${(x.notes||[]).map(t=>`<li>${esc(t)}</li>`).join("")}<li>僅供參考，非商品招攬，實際以各公司保單條款及核保規定為準。</li></ul></div>
   <div class="card" style="margin-top:14px"><h2 style="margin:0 0 12px">圖卡</h2><div class="cmpg">${(x.images||[]).map(img).join("")}</div></div>`}
 
