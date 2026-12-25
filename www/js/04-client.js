@@ -122,6 +122,7 @@ function localCheck(c){const out=[],ps=(c.policies||[]).filter(active),seen={};c
     if(!p.start)add(p,"warn","沒有投保日期，無法判斷條款版本");
     if(!pr)add(p,"warn","商品庫還沒有這個商品的條款，只顯示保單上填的金額");else if(pr.status!=="已核對")add(p,"warn","商品庫的條款還是草稿，沒有核對過");
     else if((pr.rules||[]).some(r=>r.mode)&&String(p.sumText||"").trim()&&!Object.keys(computeFromProduct(p,pr)).length&&!unitClash(p,pr))add(p,"bad","保額或計畫「"+p.sumText+"」對不到條款，算不出保障");
+    if(pr&&pr.status==="已核對"){const g=ruleGaps(pr);if(g.length)add(p,"warn","商品庫可能漏列，請對照條款："+g.join("、"))}
     const v=policyCovdRaw(p);for(const k in v){if(absurdAmt(k,v[k])){add(p,"bad","「"+covName(k)+"」算出 "+v[k]+"，金額不合理，報表已先隱藏這一項");break}}});
   return out}
 function covName(k){for(const g of COVD)for(const i of g[1])if(i[0]===k)return g[0]+"／"+i[1];return k}
@@ -161,7 +162,7 @@ function finfoPrompt(p,ours){const lab=k=>{for(const g of COVD)for(const i of g[
 投保日期：${p.start||"（空白）"}（請選投保當時適用的版本）
 我們報表依條款算出的數字：
 ${o}
-只能依實際搜尋到的內容判斷，看不到金額就寫 found=false，不可憑印象或推測。請逐項比對 Finfo 的理賠項目：金額不同、或 Finfo 有而報表漏掉的主要給付，列進 diffs（文字註記類若意思相同視為一致）。以下都算一致，不要列：報表以「萬」顯示時無條件進位到整數萬（102,306元 顯示 11萬）；報表是範圍而 Finfo 金額落在範圍內；報表是文字說明、意思與 Finfo 相符；名稱不同但金額已含在報表其他項目；報表沒有對應欄位的次要給付。若 Finfo 找不到這個商品（或版本），found=false。
+只能依實際搜尋到的內容判斷，看不到金額就寫 found=false，不可憑印象或推測。請逐項比對 Finfo 的理賠項目：金額不同、或 Finfo 有而報表漏掉的主要給付，列進 diffs（文字註記類若意思相同視為一致）。以下都算一致，不要列：報表以「萬」顯示時無條件進位到整數萬（102,306元 顯示 11萬）；報表是範圍而 Finfo 金額落在範圍內；報表是文字說明、意思與 Finfo 相符；名稱不同但金額已含在報表其他項目；報表沒有對應欄位的次要給付。另外特別檢查這幾種常漏的：給付寫「疾病或傷害」時，疾病與意外兩邊都要有；住院第 31 日起加倍；手術療養金；燒燙傷病房；自負額。若 Finfo 找不到這個商品（或版本），found=false。
 只回傳一個 JSON：{"found":true,"url":"Finfo 商品頁網址（實際看到的才填）","ok":true,"diffs":[{"item":"項目","ours":"報表數字","finfo":"Finfo 數字"}],"note":"需人判斷之處（40字內）"}`}
 async function runFinfoCheck(c0,quiet,onProg){if(S.finfoBusy)return;if(!(window.StarkAI&&window.StarkAI.search&&getCfg())){toast("Gemini 尚未設定（Firebase AI Logic），無法對照");return}
   const c=liveC(cById(c0.id)||c0);const seen=new Set();const ps=(c.policies||[]).filter(active).filter(p=>{if(!p.product||chkSkip(p)||cathayHas(c,p))return false;const k=p.product+"|"+(p.sumText||"");if(seen.has(k))return false;seen.add(k);return true});

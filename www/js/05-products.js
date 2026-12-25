@@ -154,7 +154,8 @@ function vProducts(){
      <td><span class="tag ${x.status==="已核對"?"g":x.status==="停用"?"":"y"}">${esc(x.status||"草稿")}</span></td><td style="white-space:nowrap"><span class="btn sm ghost">編輯</span> <button class="btn sm" data-act="prodDel" data-id="${x.id}" style="color:#c0392b;border-color:#e3b7b0" onclick="event.stopPropagation()">刪除</button></td></tr>`).join("")}</tbody></table></div>${list.length>PSHOW?`<div class="row" style="margin-top:10px;justify-content:center"><button class="btn" data-act="moreP">顯示更多（已顯示 ${Math.min(PSHOW,list.length)} / ${list.length}）</button></div>`:""}`:`<div class="empty"><b>商品庫還是空的</b>從上方「待補商品」挑一個，按「🔍 查條款」下載條款 PDF，再按「📄 上傳條款」讓 AI 整理給付規則。</div>`}</div>
   <div class="hint" style="margin-top:10px">只有「已核對」的商品會用來計算客戶的保障總覽。AI 整理的規則可能有誤，請務必對照條款核對。</div>`;
 }
-function openProductEditor(x,isNew){
+function openProductEditor(x,isNew,chk){
+  const same=chk?S.products.find(y=>y.id!==x.id&&y.status==="已核對"&&coKey(y.company)===coKey(x.company)&&(x.code?String(y.code||"").toUpperCase().replace(/_$/,"")===x.code.replace(/_$/,""):baseName(y.name)===baseName(x.name))):null,df=same?ruleDiff(same.rules,x.rules):[];
   x=clone(x);x.rules=x.rules||[];const rk={};x.rules.forEach((r,i)=>{(rk[r.key]=rk[r.key]||[]).push(r)});
   const rowFor=(key,label,r)=>`<tr data-key="${key}" class="${r&&r.mode?"filled":"blank"}"><td style="font-size:12.5px">${label}</td><td><select class="inp rm" style="padding:4px">${RULE_MODES.map(m=>`<option value="${m[0]}" ${(r&&r.mode||"")===m[0]?"selected":""}>${m[1]}</option>`).join("")}</select></td>
     <td><input class="inp ra" style="padding:4px;width:70px" value="${esc(r&&r.a!=null?r.a:"")}"></td><td><input class="inp rb" style="padding:4px;width:70px" value="${esc(r&&r.b!=null?r.b:"")}"></td><td><input class="inp rp" style="padding:4px;width:60px" value="${esc(r&&r.plan||"")}" placeholder="全部"></td>
@@ -173,6 +174,7 @@ function openProductEditor(x,isNew){
      <label class="w3">條款來源網址<input class="inp" name="source" value="${esc(x.source||"")}" placeholder="https://..."></label>
    </div>
    ${(x.auto||x.autoNote)&&x.status!=="已核對"?`<div class="hint" style="margin-top:12px;background:#fff7e6;border:1px solid #f3d19e;border-radius:8px;padding:8px 10px">🤖 自動整理的草稿（${esc(x.updatedBy||"")}）：規則取自 Finfo 公開摘要或商品類型通則，尚未對照官方條款。${x.autoNote?"<br>⚠ "+esc(x.autoNote):""}${x.terms?`<br><a href="${esc(x.terms)}" target="_blank" rel="noopener">📄 開啟條款</a>`:""}${x.source?` ・ <a href="${esc(x.source)}" target="_blank" rel="noopener">來源頁</a>`:""}</div>`:""}
+   ${chk?`<div class="hint" style="margin-top:12px;background:#fff7e6;border:1px solid #f3d19e;border-radius:8px;padding:8px 10px"><b>${chk.length?"⚠ 請先核對這 "+chk.length+" 點":"✅ 程式檢查沒有發現漏項"}</b>${chk.map(t=>"<br>・"+esc(t)).join("")}${same?`<br><b style="display:inline-block;margin-top:6px">${df.length?"和商品庫現有的不同（現有 → 這次讀到）":"和商品庫現有的數字一致"}</b>${df.slice(0,30).map(t=>"<br>・"+esc(t)).join("")}`:""}</div>`:""}
    <div class="row" style="margin:14px 0 6px"><b>給付規則</b><span class="sub">保額×倍數：例如住院日額 1 倍、加護病房 2 倍；範圍：手術 1～30 倍</span><span class="sp"></span><label class="sub" style="white-space:nowrap"><input type="checkbox" id="showAll" ${x.rules.some(r=>r.mode)?"":"checked"}> 顯示全部項目</label><label class="sub">試算保額 <input class="inp" id="testAmt" style="width:110px;display:inline-block" placeholder="例：1000 或 50萬"></label></div>
    <div style="max-height:46vh;overflow:auto;border:1px solid var(--line);border-radius:10px"><table class="tbl ruletbl ${x.rules.some(r=>r.mode)?"onlyfilled":""}" id="ruleTbl"><thead><tr><th>項目</th><th>計算方式</th><th>倍數／金額</th><th>上限倍數</th><th>計畫別</th><th>說明／出處</th></tr></thead><tbody>${rows}</tbody></table></div>
    <div id="testOut" class="hint" style="margin-top:8px"></div>
@@ -194,11 +196,72 @@ function openProductEditor(x,isNew){
   box.querySelectorAll("[data-save]").forEach(b=>b.onclick=async()=>{const pr=collect();if(!pr.name&&!pr.code){toast("請填商品名稱或代碼");return}pr.status=b.dataset.save==="已核對"?"已核對":(pr.status==="停用"?"停用":"草稿");if(!pr.id)pr.id="pd"+uid();box.remove();await saveProduct(pr);toast(pr.status==="已核對"?`已啟用，套用到 ${prodUsage(pr)} 筆保單`:"已存成草稿")});
   const del=box.querySelector("[data-del]");if(del)del.onclick=()=>confirmBox("確定刪除這個商品？已套用的客戶會改回估算值。",async()=>{box.remove();await delProduct(x.id);toast("已刪除")});
 }
+/* ===== 條款新讀法（2026-12-26）：Gemini 只逐條列出給付，對到哪個欄位由程式決定，再做檢查 =====
+   原因：直接請 Gemini 填欄位時，「因疾病或傷害」常只填疾病、第 31 日起 2 倍常只填 1 倍 */
+const TERM_PAIR={hosp:["i_hosp","a_hosp"],disc:["i_disc","a_disc"],icu:["i_icu","a_icu"],visit:["i_opd","a_opd"],er:["i_er","a_er"]};
+const TERM_ONE={burn:"a_burn",evac:"e_evac",majcare:"o_majc",suture:"o_sut",proc:"o_proc",r_room:"r_room",r_misc:"r_misc",r_opd:"r_opd",r_inj:"r_inj",ci:"c_cisp",death:"d_gen",maturity:"s_mat"};
+const TERM_DED={r_room:{1000:"r_room1",2000:"r_room2"},r_misc:{100000:"r_misc10",200000:"r_misc20"},r_opd:{1000:"r_opd1",10000:"r_opd10"}};
+const TERM_SKIP=["capital","noclaim","waiver","other"];
+function termNorm(s){return String(s||"").normalize("NFKC").replace(/\s+/g,"")}
+function termKeys(b){let q=String(b.concept||"");const c=b.cause,s=b.setting;
+  if(q==="r_opd"&&/^(mult|range)$/.test(b.mode))return ["o_opd"]; /* 按保額倍數給付的是手術金，不是實支限額 */
+  if(TERM_PAIR[q])return TERM_PAIR[q].filter((_,i)=>c==="疾病"?i===0:c==="傷害"?i===1:true);
+  if(q==="surg")return s==="住院"?["o_in"]:s==="門診"?["o_opd"]:["o_in","o_opd"];
+  if(q==="surgcare")return s==="住院"?["o_inc"]:s==="門診"?["o_opdc"]:["o_inc","o_opdc"];
+  if(TERM_ONE[q])return [TERM_ONE[q]];return COVD_KEYS.includes(q)?[q]:[]}
+/* 逐條給付 → 商品庫規則；同一條、同計畫的分段倍數（第 1～30 日 1 倍、第 31 日起 2 倍）合併成範圍 */
+function termPlans(p){return [...new Set(String(p||"").split(/[\/、,，]/).map(t=>t.trim().replace(/^計[劃畫]別?\s*(?=[A-Z])/i,"")))].slice(0,12)}
+function termRules(list){const m=new Map();(list||[]).forEach(b=>termPlans(b.plan).forEach(plan=>{const alt=!!b.alt&&/^(hosp|surg)$/.test(b.concept);
+    let ks=termKeys(b);if(alt)ks=b.concept==="hosp"?["i_hosp"]:["o_opd"];
+    ks.forEach(k=>{const ded=num(b.ded);if(ded&&TERM_DED[k]&&TERM_DED[k][ded])k=TERM_DED[k][ded];
+      const id=k+"|"+plan,cite=[b.art,b.name].filter(Boolean).join(" ")+(b.quote?"："+String(b.quote).slice(0,60):"")+(b.cap?"（"+String(b.cap).slice(0,40)+"）":"")+(ded?"（自負額 "+fmt(ded)+"）":"");
+      const lo=num(b.a),hi=b.mode==="range"?num(b.b):lo,old=m.get(id);
+      if(alt&&lo){m.set(id,{key:k,plan,mode:"text",a:"",b:"",cite:"",text:b.concept==="hosp"?`實支轉日額：${fmt(lo)}元/日（與實支擇一，不另加計）`:`門診手術定額型${fmt(lo)}元（與實支門診手術擇一）`});return}
+      if(b.mode==="text"||!hi){if(!old)m.set(id,{key:k,plan,mode:"text",a:"",b:"",text:String(b.note||b.quote||b.name||"").slice(0,120),cite:""});return}
+      const kind=b.mode==="fixed"?"fixed":"mult",o=old&&old.mode!=="text"&&old._k===kind&&(kind==="fixed"?false:old._art===b.art)?old:null;
+      if(old&&old.mode!=="text"&&!o){old._more=true;old.cite=(old.cite+"；另有 "+cite).slice(0,200);return}
+      const a=o?Math.min(o._lo,lo):lo,z=o?Math.max(o._hi,hi):hi;
+      m.set(id,{key:k,plan,mode:kind==="fixed"?(a===z?"fixed":"text"):(a===z?"mult":"range"),a:String(a),b:a===z?"":String(z),text:kind==="fixed"&&a!==z?`${fmt(a)}～${fmt(z)}元`:"",cite:o?o.cite:cite,_k:kind,_art:b.art,_lo:a,_hi:z})})}));
+  return [...m.values()].map(({_k,_art,_lo,_hi,_more,...r})=>r)}
+/* 程式檢查：回傳要人工看的地方。full 是條款全文，掃描檔沒有全文就只提醒 */
+function termCheck(d,full){const out=[],bs=(d&&d.benefits)||[],F=termNorm(full);if(!bs.length)return ["沒有讀到任何給付"];
+  if(!F)return ["這份是掃描檔或圖片，程式無法對原文，請逐項看條款"];
+  const art=s=>termNorm(s).replace(/廿/g,"二十").replace(/卅/g,"三十").match(/第[一二三四五六七八九十百0-9]+條/),A=s=>(art(s)||[""])[0];
+  const got=new Set(bs.map(b=>A(b.art)).filter(Boolean)),seen=new Set();
+  String(full).split(/\n/).forEach(l=>{const m=l.match(/^\s*(第\s*[一二三四五六七八九十廿卅百]+\s*條)[\s　:：]*(\S.{0,40})$/);if(!m||!/保險金|補償金|給付/.test(m[2])||/申領|申請|受益|通知|限制|上限|總額|減少|除外|不保|變更|時效|調整|定義|方式|優惠|增值|喪失|返還|第.{1,6}條/.test(termNorm(m[2])))return;const a=A(m[1]);if(got.has(a)||seen.has(a))return;seen.add(a);out.push(`${m[1].replace(/\s/g,"")}「${m[2].trim().slice(0,24)}」沒有讀到結果`)});
+  /* 原文常被接成一句：依標點與數字切段，八成以上的字在條款裡找得到才算有根據 */
+  const bad=bs.filter(b=>{const q=termNorm(b.quote).replace(/(\d[\d.]*)([萬元倍%]?)/g,"|$1$2|").split(/[,，。;；:：、.…「」『』()|]+/).filter(x=>x.length>1);const n=q.reduce((t,x)=>t+x.length,0);return n>5&&q.filter(x=>F.includes(x)).reduce((t,x)=>t+x.length,0)/n<0.8});
+  if(bad.length)out.push(`有 ${bad.length} 項的原文在條款裡對不到，請核對：`+[...new Set(bad.map(b=>b.name))].slice(0,5).join("、"));
+  const has=k=>bs.some(b=>b.concept===k);
+  if(/自負額/.test(F)&&!bs.some(b=>num(b.ded)))out.push("條款有「自負額」，但沒有讀到金額");
+  if(/第?(三十一|31)\(?含?\)?日/.test(F)&&has("hosp")&&!bs.some(b=>b.concept==="hosp"&&(num(b.b)>num(b.a)||num(b.a)>=2)))out.push("條款提到第 31 日起另有倍數，但住院日額只有一種");
+  if(/給付總額(之)?(的)?上限|累計給付(總額|金額)/.test(F)&&!has("capital"))out.push("條款有累計給付上限，但沒有讀到");
+  const oth=bs.filter(b=>b.concept==="other"||(!TERM_SKIP.includes(b.concept)&&!termKeys(b).length));if(oth.length)out.push("沒有對應欄位，請看要不要補："+[...new Set(oth.map(b=>b.name))].slice(0,6).join("、"));
+  return out}
+/* 和商品庫現有規則比：只列數字或有無不同的 */
+function ruleDiff(a,b){const f=l=>{const o={};(l||[]).filter(r=>r.mode).forEach(r=>{o[r.key+"|"+(r.plan||"")]=r.mode==="text"?"文字":r.mode==="range"?num(r.a)+"～"+num(r.b)+" 倍":r.mode==="fixed"?fmt(num(r.a))+" 元":num(r.a)+" 倍"});return o};const x=f(a),y=f(b);
+  return [...new Set([...Object.keys(x),...Object.keys(y)])].filter(k=>x[k]!==y[k]&&!(x[k]&&y[k]&&(x[k]==="文字"||y[k]==="文字"))).map(k=>{const [key,plan]=k.split("|");return `${covName(key)}${plan?"（"+plan+"）":""}：${x[k]||"沒有"} → ${y[k]||"沒有"}`})}
+async function termText(f){try{const lib=await loadPdfJs();const doc=await lib.getDocument({data:await f.arrayBuffer()}).promise;let out="";
+    for(let i=1;i<=doc.numPages;i++){const tc=await (await doc.getPage(i)).getTextContent();let y=null;tc.items.forEach(it=>{if(y!==null&&Math.abs(it.transform[5]-y)>3)out+="\n";else if(y!==null&&it.str)out+=" ";y=it.transform[5];out+=it.str});out+="\n"}
+    return out.replace(/\s/g,"").length>doc.numPages*150?out:""}catch(e){console.warn("條款轉文字失敗",e);return ""}}
+async function termRead(files,txt,blobs){let full="",all=files.length>0;for(const f of files){const t=/\.pdf$/i.test(f.name)||f.type==="application/pdf"?await termText(f):"";if(t)full+=t+"\n";else all=false}
+  if(txt)full+=txt;const useText=txt&&!files.length||all;
+  const d=await aiExtract(useText?[]:blobs,TERMS_PROMPT+(full?"\n\n條款全文：\n"+full.slice(0,200000):""))||{};
+  return {d,rules:termRules(d.benefits),chk:termCheck(d,useText||all?full:"")}}
+/* 商品庫裡看起來漏列或放錯的地方（不花 AI 額度，健檢前核對用） */
+function ruleGaps(pr){const rs=((pr&&pr.rules)||[]).filter(r=>r.mode),by=k=>rs.filter(r=>r.key===k),t=r=>String(r.cite||"")+" "+String(r.text||""),out=[];
+  const real=by("i_hosp").some(r=>r.mode!=="text")&&!rs.some(r=>/^r_(room|misc)/.test(r.key));
+  if(real&&!by("a_hosp").length)out.push("只有疾病住院、沒有意外住院");
+  if(["i_hosp","a_hosp"].some(k=>by(k).length&&by(k).every(r=>r.mode==="mult")&&by(k).some(r=>/(31|三十一)\D{0,10}(2|二|兩)\s*倍|31日[^，。；]{0,6}[×x]\s*2/.test(t(r)))))out.push("第 31 日起加倍沒有算進去");
+  if(!by("a_burn").length&&rs.some(r=>/icu/.test(r.key)&&/燒燙傷/.test(t(r))))out.push("燒燙傷病房沒有列出");
+  if(by("o_proc").some(r=>/縫合/.test(t(r))&&num(r.b)<=1&&num(r.a)<=1))out.push("創傷縫合放在特定處置");
+  if(by("o_major").some(r=>/慰問|0\.5\s*倍乘|二分之一/.test(t(r))))out.push("重大手術慰問金放在重大手術");
+  return out}
 function openTermsImport(pre){pre=pre||{};
   const box=document.createElement("div");document.getElementById("modalRoot").appendChild(box);let files=[],txt="";
   const draw=(busy,msg)=>{box.innerHTML=`<div class="mask"><div class="modal sm" style="max-width:560px"><div class="mh"><b>📄 上傳條款建立商品</b><button class="btn ghost x" data-x>✕</button></div><div class="mb">
     ${pre.name||pre.code?`<div class="banner" style="background:#eef6ff;border-color:#c9def5;color:#1f4f80">商品：${esc(pre.co||"")} ${esc(pre.name||"")} ${esc(pre.code||"")}</div>`:""}
-    <div class="scanbox"><div style="font-size:30px">📄</div><b>選擇條款 PDF（或商品 DM、條款照片）</b><div class="hint" style="margin:6px 0 12px">AI 會讀出各項給付，整理成「保額 × 倍數」規則，存成草稿讓你核對</div>
+    <div class="scanbox"><div style="font-size:30px">📄</div><b>選擇條款 PDF（或商品 DM、條款照片）</b><div class="hint" style="margin:6px 0 12px">AI 逐條讀出各項給付，程式再對欄位並檢查有沒有漏，存成草稿讓你核對</div>
     <label class="btn a" style="cursor:pointer">選擇檔案<input type="file" id="tFile" accept="application/pdf,.pdf,image/*" multiple style="display:none"></label>
     <div class="thumbs">${files.map(f=>`<div class="tag">${esc(f.name)}</div>`).join("")}</div></div>
     <label class="sub" style="display:block;margin-top:10px">或貼上條款／理賠項目文字（例如從 Finfo 商品頁複製的「理賠項目」）<textarea class="inp" id="tText" rows="5" placeholder="把給付項目與金額的文字貼在這裡">${esc(txt)}</textarea></label>
@@ -210,8 +273,8 @@ function openTermsImport(pre){pre=pre||{};
     const ta=box.querySelector("#tText");ta.oninput=()=>{txt=ta.value;box.querySelector("[data-go]").disabled=!(files.length||txt.trim())};
     const go=box.querySelector("[data-go]");go.onclick=async()=>{txt=box.querySelector("#tText").value;draw(true);try{const direct=!!(window.StarkAI&&typeof getCfg==="function"&&getCfg());const blobs=[];
       for(const f of files){const pdf=f.type==="application/pdf"||/\.pdf$/i.test(f.name);if(pdf){if(direct)blobs.push(f.type==="application/pdf"?f:new Blob([f],{type:"application/pdf"}));else for(const b of await pdfToImages(f))blobs.push(b)}else blobs.push(await shrink(f))}
-      const d=await aiExtract(blobs,TERMS_PROMPT+(txt.trim()?"\n\n以下是使用者貼上的條款／給付內容文字：\n"+txt.trim().slice(0,30000):""));const rules=(d.rules||[]).filter(r=>COVD_KEYS.includes(r.key)&&["mult","range","fixed","text"].includes(r.mode)).map(r=>({key:r.key,mode:r.mode,a:r.a==null?"":String(r.a),b:r.b==null?"":String(r.b),plan:r.plan||"",text:r.text||"",cite:r.cite||""}));
-      box.remove();openProductEditor({company:coKey(d.company)||(cosList().includes(pre.co)?pre.co:"其他"),code:(d.code||pre.code||"").toUpperCase(),name:d.name||pre.name||"",effective:/^\d{4}-\d{2}-\d{2}$/.test(d.effective||"")?d.effective:"",approval:d.approval||"",aliases:[...new Set([...(d.aliases||[]),pre.name].filter(Boolean))],basis:d.basis||"",status:"草稿",rules},true);
+      const {d,rules,chk}=await termRead(files,txt.trim(),blobs);
+      box.remove();openProductEditor({company:coKey(d.company)||(cosList().includes(pre.co)?pre.co:"其他"),code:(d.code||pre.code||"").toUpperCase(),name:d.name||pre.name||"",effective:/^\d{4}-\d{2}-\d{2}$/.test(d.effective||"")?d.effective:"",approval:d.approval||"",aliases:[...new Set([...(d.aliases||[]),pre.name].filter(Boolean))],basis:d.basis||"",status:"草稿",rules},true,chk);
       toast(`AI 整理出 ${rules.length} 條規則，請核對`)}catch(e){draw(false,scanErr(e))}}};
   draw(false)}
 
