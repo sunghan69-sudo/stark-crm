@@ -160,7 +160,7 @@ function vDash(){
   const t=today();const t0=new Date(t.getFullYear(),t.getMonth(),t.getDate());const lim=new Date(t0);lim.setDate(lim.getDate()+30);
   const fams=new Set(cs.map(c=>c.family).filter(Boolean)).size;
   const st=STAGES.map(s=>({s,n:cs.filter(c=>(c.stage||"潛在")===s).length}));
-  const gaps=[["ci","缺重疾/重大傷病"],["med","缺實支實付"],["acc","缺意外"],["ltc","缺長照"],["life","缺壽險"]].map(([k,n])=>({k,n,v:cs.filter(c=>cov(c)[k]<=0).length}));
+  const gaps=[["ci","缺重疾/重大傷病"],["med","缺實支實付"],["acc","缺意外"],["ltc","缺長照"],["life","缺壽險"]].map(([k,n])=>({k,n,v:cs.filter(c=>covMiss(c,k)).length}));
   const mx=Math.max(1,...gaps.map(g=>g.v));
   /* 總覽只放「人」的關懷：生日、增齡、近期行程；繳費／期滿／追蹤放在「保單提醒」頁，不重複 */
   const dd=d=>Math.round((new Date(d.getFullYear(),d.getMonth(),d.getDate())-t0)/864e5);
@@ -251,7 +251,7 @@ function vCovFilter(n){
   return `<div class="cfbox"><button type="button" class="cfh" data-act="cfOpen" aria-expanded="${CF.open?"true":"false"}"><b>保障篩選</b><span class="sub">${cfOn()?`符合 ${n} 位`:"自訂條件找漏買、額度不足的客戶"}</span><span class="sp"></span>${CF.open?"▴":"▾"}</button>
   ${CF.open?`<div class="cfb"><div class="form">
     <label>保障項目<select class="inp" data-cf="k">${o("","不限",CF.k)}${COV.map(x=>o(x.k,x.n,CF.k)).join("")}</select></label>
-    <label>額度<select class="inp" data-cf="op" ${CF.k?"":"disabled"}>${o("none","完全沒有",CF.op)}${o("goal","低於建議目標",CF.op)}${o("lt","低於指定額度",CF.op)}${o("gte","達到指定額度以上",CF.op)}</select></label>
+    <label>額度<select class="inp" data-cf="op" ${CF.k?"":"disabled"}>${o("none","完全沒有",CF.op)}${o("goal","低於建議目標",CF.op)}${o("lt","低於指定額度",CF.op)}${o("gte","達到指定額度以上",CF.op)}${o("unk","有買，金額待確認",CF.op)}</select></label>
     <label>指定額度${u?`（${u}）`:""}<input class="inp" type="number" min="0" inputmode="decimal" data-cf="v" value="${esc(CF.v)}" ${CF.k&&needV?"":"disabled"}></label>
     <label>險種<select class="inp" data-cf="pt">${o("","不限",CF.pt)}${PTYPES.map(t=>o(t,t,CF.pt)).join("")}</select></label>
     <label>購買狀況<select class="inp" data-cf="ph" ${CF.pt?"":"disabled"}>${o("no","還沒買",CF.ph)}${o("yes","已經買過",CF.ph)}</select></label>
@@ -259,14 +259,14 @@ function vCovFilter(n){
     <label>年齡從<input class="inp" type="number" min="0" max="120" inputmode="numeric" data-cf="a1" value="${esc(CF.a1)}"></label>
     <label>年齡到<input class="inp" type="number" min="0" max="120" inputmode="numeric" data-cf="a2" value="${esc(CF.a2)}"></label>
     <label class="cfc"><span><input type="checkbox" data-cf="hp" ${CF.hp?"checked":""}> 只看已建保單的客戶</span></label></div>
-    <div class="row" style="margin-top:10px"><span class="hint">依系統內的有效保單計算，沒建檔的保單不會算進去。</span><span class="sp"></span>${cfOn()?`<button type="button" class="btn sm" data-act="cfClear">清除條件</button>`:""}</div></div>`:""}</div>`;
+    <div class="row" style="margin-top:10px"><span class="hint">依系統內的有效保單和商品庫條款計算；沒建檔的保單不會算進去，有買但金額待確認的不列入額度比較。</span><span class="sp"></span>${cfOn()?`<button type="button" class="btn sm" data-act="cfClear">清除條件</button>`:""}</div></div>`:""}</div>`;
 }
 function vClients(){if(CVIEW==="fam")return vFamGrid();
   const list=filtered();const tags=[...new Set(S.clients.flatMap(c=>c.tags||[]))];
   let lastFam=null;
   const shown=list.slice(0,CSHOW);
   const rows=shown.map(c=>{
-    const cv=cov(c);const miss=["ci","med","acc"].filter(k=>cv[k]<=0).map(k=>({ci:"重疾",med:"實支",acc:"意外"}[k]));
+    const miss=["ci","med","acc"].filter(k=>covMiss(c,k)).map(k=>({ci:"重疾",med:"實支",acc:"意外"}[k]));
     const lc=lastContactDays(c);
     return `<tr class="click" data-act="openClient" data-id="${c.id}">
       <td><div class="who"><span class="av">${esc((c.name||"?").slice(-2))}</span><div><div class="nm">${esc(c.name)}</div><div class="sub">${c.birthday?age(c.birthday)+" 歲":""}${c.gender?"・"+esc(c.gender):""}${c.job?"・"+esc(c.job):""}</div><div class="mline show-m">${(c.policies||[]).filter(active).length} 張・${fmt(annualSum(c))} 元/年${miss.length?" ・"+miss.map(m=>`<i>缺${m}</i>`).join(""):""}</div></div></div></td>
@@ -313,7 +313,7 @@ function wfix(n){return (Math.round(n*100)/100).toString()}
 function vClaims(){
   const cs=S.clients;if(!cs.length)return `<div class="top"><h1>怎麼賠</h1></div><div class="card empty"><b>先新增客戶與保單</b>系統會依保單上的保障額度，模擬各種情境的理賠金額。</div>`;
   if(!cById(S.claimCid))S.claimCid=cs[0].id;
-  const c=cById(S.claimCid);const v=cov(c);
+  const c=cById(S.claimCid);const v=covG(c).v;
   const days=Number.isFinite(S.cDays)?Math.max(0,S.cDays):(S.claimSc==="frac"?0:10),cost=Number.isFinite(S.cCost)?Math.max(0,S.cCost):(S.claimSc==="frac"?1:30),months=S.cMonths||12;
   const yuanOf=k=>{const r=parseRange(covParts(c,k).num);return r?r.min:0};
   const {bi,bone,dg}=fracSel();

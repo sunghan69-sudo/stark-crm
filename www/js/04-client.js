@@ -182,6 +182,32 @@ async function runFinfoCheck(c0,quiet,onProg){if(S.finfoBusy)return;if(!(window.
   const fc={at:Date.now(),sig:finfoSig(c),items:items.sort((a,b)=>(a.ok-b.ok)||(a.n-b.n)).map(({n,...x})=>x)};
   const base=clone(cById(c.id)||c);base.finfoCheck=fc;await saveClient(base);if(M&&M.c&&M.c.id===c.id)M.c.finfoCheck=clone(fc);redraw();
   if(quiet)return true;const bad=items.filter(x=>!x.ok).length;toast(bad?`Finfo 對照完成：${bad} 項需確認`:"Finfo 對照完成：全部一致")}
+/* ===== 缺口判斷用的 8 大保障額度 =====
+   cov() 只加總保單上手填的 cov 欄位，匯入的保單大多是空的；這裡改用健檢報表同一個來源
+   rawCov()（國泰明細 → 保單明細 → 商品庫條款），再和手填值取大。給付是區間時取低值。
+   v：額度（單位同 COV）；has：有這項給付，或有這個險種但還算不出金額。報表本身仍走原本流程。 */
+const COVG_T={"壽險":"life","意外":"acc","重疾/重大傷病":"ci","癌症":"cancer","失能":"dis","長照":"ltc"};
+const _cg=new WeakMap();
+function covG(c){
+  const live=!!(M&&M.c===c),sig=PV+"|"+S.products.length+"|"+LIB.at+"|"+usdRate()+"|"+(c.updated||0),old=_cg.get(c);
+  if(!live&&old&&old.sig===sig&&old.ref===S.products)return old.r;
+  const ps=(c.policies||[]).filter(active),base=cov(c),H={},A={},cd=c.covDetail||{};
+  const amt=k=>{if(k in A)return A[k];let s=0;
+    if(cd[k]!=null&&cd[k]!==""){H[k]=1;const r=parseRange(cd[k]);return A[k]=r?r.min:0}
+    rawCov(c,ps,k).forEach(x=>{H[k]=1;const r=parseRange(x.t);let n=r?r.min:0;if(!r){const q=noteShort(x.t,x.p);n=q.v!=null?q.v:q.r?q.r.min:0}s+=(num(n)||0)*(x.usd?usdRate():1)});return A[k]=s};
+  const mx=(...ks)=>Math.max(...ks.map(amt));
+  const g=amt("d_gen"),v={life:g/1e4,acc:Math.max(amt("d_acc")-g,amt("x_accd"),0)/1e4,med:mx("r_misc","r_miscd","r_misc10","r_misc20")/1e4,hosp:amt("i_hosp"),
+    ci:mx("c_ci","c_cisp","c_major")/1e4,cancer:mx("k_first","k_severe")/1e4,dis:Math.max(amt("x_month"),amt("x_year")/12)/1e4,ltc:Math.max(amt("l_year"),amt("l_svc"))/12e4};
+  const h=(...ks)=>ks.some(k=>H[k]);
+  const has={life:h("d_gen"),acc:h("x_accd"),med:h("r_misc","r_miscd","r_misc10","r_misc20"),hosp:h("i_hosp"),ci:h("c_ci","c_cisp","c_major"),cancer:h("k_first","k_severe"),dis:h("x_month","x_year"),ltc:h("l_year","l_svc")};
+  ps.forEach(p=>{const k=COVG_T[p.type];if(k)has[k]=true;if(/實支/.test(p.product||""))has.med=true});
+  COV.forEach(x=>{v[x.k]=Math.round(Math.max(v[x.k]||0,base[x.k]||0)*10)/10;if(v[x.k]>0)has[x.k]=true});
+  const r={v,has};if(!live)_cg.set(c,{sig,ref:S.products,r});return r;
+}
+function covMiss(c,k){return !covG(c).has[k]}
+function covUnk(c,k){const g=covG(c);return !!g.has[k]&&!(g.v[k]>0)}
+function fmtC(n){return (Math.round(num(n)*10)/10).toLocaleString("zh-TW")}
+
 /* 保障雷達圖：各項目前額度 ÷ 建議目標，超過 100% 以 100% 畫 */
 function covRadar(c,v){
   const cx=170,cy=132,R=88,n=COV.length;
@@ -194,18 +220,18 @@ function covRadar(c,v){
     ${COV.map((x,i)=>{const p=pt(i,1);return `<line x1="${cx}" y1="${cy}" x2="${p[0].toFixed(1)}" y2="${p[1].toFixed(1)}" stroke="var(--line)"/>`}).join("")}
     <polygon points="${poly((x,i)=>Math.min(1,rs[i]))}" fill="var(--pri2)" fill-opacity=".2" stroke="var(--pri2)" stroke-width="2" stroke-linejoin="round"/>
     ${COV.map((x,i)=>{const p=pt(i,Math.min(1,rs[i])),q=pt(i,1.17),dx=q[0]-cx;return `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="3" fill="${rs[i]>=1?"var(--ok)":rs[i]>=.5?"var(--warn)":"var(--bad)"}"/><text x="${q[0].toFixed(1)}" y="${(q[1]+4).toFixed(1)}" font-size="11.5" fill="var(--ink)" text-anchor="${Math.abs(dx)<5?"middle":dx>0?"start":"end"}">${esc(x.n)}</text>`}).join("")}
-  </svg><div class="crn"><b>${ok}<small> / ${n}</small></b><span>項達到建議目標</span><span class="hint">外圈＝建議目標，色塊越滿保障越完整</span></div></div>`;
+  </svg><div class="crn"><b>${ok}<small> / ${n}</small></b><span>項達到建議目標</span><span class="hint">外圈＝建議目標，色塊越滿保障越完整</span>${COV.some(x=>covUnk(c,x.k))?`<span class="hint">金額待確認的項目先以 0 畫</span>`:""}</div></div>`;
 }
 function mCov(){
-  const c=M.c;const v=cov(c);
+  const c=M.c;const v=covG(c).v;
   const fam=c.family?S.clients.filter(x=>x.family===c.family):[c];
   const famRows=fam.length>1?`<h3 style="margin-top:22px">🏠 ${esc(c.family)} 全家保單整合</h3><table class="tbl"><thead><tr><th>成員</th><th>保單</th><th>年化保費</th>${["life","med","ci","acc"].map(k=>`<th class="hide-m">${COV.find(x=>x.k===k).n}</th>`).join("")}</tr></thead><tbody>
-    ${fam.map(x=>{const xv=x.id===c.id?v:cov(x);const xa=x.id===c.id?annualSum(c):annualSum(x);return `<tr><td class="nm">${esc(x.name)}<div class="sub">${esc(x.relation||"")}</div></td><td>${((x.id===c.id?c:x).policies||[]).filter(active).length}</td><td>${fmt(xa)}</td>${["life","med","ci","acc"].map(k=>`<td class="hide-m">${xv[k]>0?fmt(xv[k]):`<span style="color:var(--bad)">缺</span>`}</td>`).join("")}</tr>`}).join("")}
+    ${fam.map(x=>{const xc=x.id===c.id?c:x,xv=covG(xc).v;const xa=x.id===c.id?annualSum(c):annualSum(x);return `<tr><td class="nm">${esc(x.name)}<div class="sub">${esc(x.relation||"")}</div></td><td>${((x.id===c.id?c:x).policies||[]).filter(active).length}</td><td>${fmt(xa)}</td>${["life","med","ci","acc"].map(k=>`<td class="hide-m">${xv[k]>0?fmtC(xv[k]):covUnk(xc,k)?`<span class="sub">待確認</span>`:`<span style="color:var(--bad)">缺</span>`}</td>`).join("")}</tr>`}).join("")}
     <tr><td class="nm">全家合計</td><td></td><td class="nm">${fmt(fam.reduce((a,x)=>a+(x.id===c.id?annualSum(c):annualSum(x)),0))}</td><td colspan="4" class="hide-m"></td></tr></tbody></table>`:"";
   return `<div class="row"><h3 style="margin:0">保障總覽 vs 建議目標</h3><span class="sp"></span><span class="hint">目標可在「設定」調整</span></div>
   ${covRadar(c,v)}
   ${COV.map(x=>{const t=x.k==="life"?lifeTarget(c):target(x.k);const r=t?v[x.k]/t:1;const cls=r>=1?"ok":r>=.5?"mid":"low";
-    return `<div class="covrow"><div class="n">${x.n}</div><div class="bar"><i class="${cls}" style="width:${Math.min(100,r*100)}%"></i></div><div class="x"><b style="color:var(--ink)">${fmt(v[x.k])}</b> / ${fmt(t)} ${x.u}${r<1?` <span style="color:var(--bad)">缺 ${fmt(t-v[x.k])}</span>`:" ✓"}</div></div>`}).join("")}
+    return `<div class="covrow"><div class="n">${x.n}</div><div class="bar"><i class="${cls}" style="width:${Math.min(100,r*100)}%"></i></div><div class="x">${covUnk(c,x.k)?`<b style="color:var(--ink)">有保單</b>，金額待確認`:`<b style="color:var(--ink)">${fmtC(v[x.k])}</b> / ${fmt(t)} ${x.u}${r<1?` <span style="color:var(--bad)">缺 ${fmtC(t-v[x.k])}</span>`:" ✓"}`}</div></div>`}).join("")}
   <div class="row" style="margin-top:12px"><button class="btn" data-act="copyCov">複製保障摘要給客戶</button><button class="btn" data-act="gotoClaim">→ 理賠情境試算</button><button class="btn a" data-act="report">📄 保單健檢報表</button>${finfoBtn(c)}</div>${finfoBox(c)}${famRows}${mCovDetail()}`;
 }
 function gcalUrl(title,date,time,details){
@@ -240,7 +266,7 @@ function mSvc(){
    <select class="inp" style="width:110px" data-act="svcStatus" data-sid="${s.id}">${SVC_ST.map(t=>`<option ${s.status===t?"selected":""}>${t}</option>`).join("")}</select><button class="btn sm ghost" data-act="delSvc" data-sid="${s.id}">✕</button></div>`).join(""):`<div class="empty">沒有服務件</div>`}</div>`;
 }
 function covSummary(c){
-  const v=cov(c);const lines=COV.map(x=>{const t=x.k==="life"?lifeTarget(c):target(x.k);return `・${x.n}：${fmt(v[x.k])} ${x.u}${v[x.k]<t?"（建議 "+fmt(t)+"）":" ✓"}`});
+  const v=covG(c).v;const lines=COV.map(x=>{const t=x.k==="life"?lifeTarget(c):target(x.k);if(covUnk(c,x.k))return `・${x.n}：有保單，金額確認中`;return `・${x.n}：${fmtC(v[x.k])} ${x.u}${v[x.k]<t?"（建議 "+fmt(t)+"）":" ✓"}`});
   return `${c.name}您好，幫您整理目前的保障：\n${lines.join("\n")}\n年繳保費合計約 ${fmt(annualSum(c))} 元。\n標示建議額度的項目，我們可以找時間一起看看～\n— ${agentName()}`;
 }
 function commitM(){const c=M.c;delete c.isNew;return saveClient(clone(c))}

@@ -244,10 +244,10 @@ const KIND={birthday:{n:"生日",c:"#e8833a"},payment:{n:"繳費",c:"#1f5a96"},p
 const FILTERS=[
   {id:"all",n:"全部",f:()=>true},
   {id:"bmonth",n:"本月壽星",f:c=>{const d=pd(c.birthday);return d&&d.getMonth()===today().getMonth()}},
-  {id:"noci",n:"缺重疾/重大傷病",f:c=>cov(c).ci<=0},
-  {id:"nomed",n:"缺實支實付",f:c=>cov(c).med<=0},
-  {id:"noacc",n:"缺意外",f:c=>cov(c).acc<=0},
-  {id:"noltc",n:"缺長照/失能",f:c=>cov(c).ltc<=0&&cov(c).dis<=0},
+  {id:"noci",n:"缺重疾/重大傷病",f:c=>covMiss(c,"ci")},
+  {id:"nomed",n:"缺實支實付",f:c=>covMiss(c,"med")},
+  {id:"noacc",n:"缺意外",f:c=>covMiss(c,"acc")},
+  {id:"noltc",n:"缺長照/失能",f:c=>covMiss(c,"ltc")&&covMiss(c,"dis")},
   {id:"cold",n:"90天未聯絡",f:c=>lastContactDays(c)>90},
   {id:"follow",n:"待追蹤",f:c=>!!c.nextFollow},
   {id:"lead",n:"潛在 / 洽談中",f:c=>c.stage==="潛在"||c.stage==="洽談中"}
@@ -259,9 +259,9 @@ function filtered(){
 }
 
 /* ========== 保障篩選（自訂條件找漏買、額度不足的客戶） ==========
-   額度和總覽「保障缺口商機」同一套算法 cov()；pt／ph 是有沒有買過某險種（只看有效保單）。 */
+   額度和總覽「保障缺口商機」同一套算法 covG()（04-client.js）；pt／ph 是有沒有買過某險種（只看有效保單）。 */
 const CF0={open:false,k:"",op:"none",v:"",a1:"",a2:"",g:"",pt:"",ph:"no",hp:false};
-let CF=Object.assign({},CF0);
+let CF={open:false,k:"",op:"none",v:"",a1:"",a2:"",g:"",pt:"",ph:"no",hp:false};
 function cfOn(){return !!(CF.k||CF.a1!==""||CF.a2!==""||CF.g||CF.pt||CF.hp)}
 function cfClear(){CF=Object.assign({},CF0,{open:CF.open})}
 function cfHit(c){
@@ -271,8 +271,10 @@ function cfHit(c){
   if(CF.g&&c.gender!==CF.g)return false;
   if(CF.a1!==""||CF.a2!==""){const a=age(c.birthday);if(a==="")return false;if(CF.a1!==""&&a<num(CF.a1))return false;if(CF.a2!==""&&a>num(CF.a2))return false}
   if(CF.pt&&ps.some(p=>p.type===CF.pt)!==(CF.ph==="yes"))return false;
-  if(CF.k){const x=cov(c)[CF.k];
-    if(CF.op==="none"&&x>0)return false;
+  if(CF.k){const x=covG(c).v[CF.k],unk=covUnk(c,CF.k);
+    if(CF.op==="unk")return unk;
+    if(CF.op==="none")return covMiss(c,CF.k);
+    if(unk)return false; /* 有買但金額待確認，不能判斷高低 */
     if(CF.op==="goal"&&x>=(CF.k==="life"?lifeTarget(c):target(CF.k)))return false;
     if(CF.op==="lt"&&CF.v!==""&&!(x<num(CF.v)))return false;
     if(CF.op==="gte"&&CF.v!==""&&!(x>=num(CF.v)))return false}
