@@ -254,6 +254,27 @@ const FILTERS=[
 ];
 function filtered(){
   const f=String(S.filter||"").startsWith("st:")?{f:c=>(c.stage||"潛在")===S.filter.slice(3)}:(FILTERS.find(x=>x.id===S.filter)||FILTERS[0]);const q=S.q.trim().toLowerCase();
-  return S.clients.filter(c=>f.f(c)&&(!S.tag||(c.tags||[]).includes(S.tag))&&(!q||[c.name,c.idNo,c.phone,c.line,c.family,c.job,c.address,c.address2,(c.tags||[]).join(" "),c.notes].join(" ").toLowerCase().includes(q)))
+  return S.clients.filter(c=>f.f(c)&&cfHit(c)&&(!S.tag||(c.tags||[]).includes(S.tag))&&(!q||[c.name,c.idNo,c.phone,c.line,c.family,c.job,c.address,c.address2,(c.tags||[]).join(" "),c.notes].join(" ").toLowerCase().includes(q)))
     .sort((a,b)=>(a.family||"~").localeCompare(b.family||"~","zh-Hant")||(a.name||"").localeCompare(b.name||"","zh-Hant"));
+}
+
+/* ========== 保障篩選（自訂條件找漏買、額度不足的客戶） ==========
+   額度和總覽「保障缺口商機」同一套算法 cov()；pt／ph 是有沒有買過某險種（只看有效保單）。 */
+const CF0={open:false,k:"",op:"none",v:"",a1:"",a2:"",g:"",pt:"",ph:"no",hp:false};
+let CF=Object.assign({},CF0);
+function cfOn(){return !!(CF.k||CF.a1!==""||CF.a2!==""||CF.g||CF.pt||CF.hp)}
+function cfClear(){CF=Object.assign({},CF0,{open:CF.open})}
+function cfHit(c){
+  if(!cfOn())return true;
+  const ps=(c.policies||[]).filter(active);
+  if(CF.hp&&!ps.length)return false;
+  if(CF.g&&c.gender!==CF.g)return false;
+  if(CF.a1!==""||CF.a2!==""){const a=age(c.birthday);if(a==="")return false;if(CF.a1!==""&&a<num(CF.a1))return false;if(CF.a2!==""&&a>num(CF.a2))return false}
+  if(CF.pt&&ps.some(p=>p.type===CF.pt)!==(CF.ph==="yes"))return false;
+  if(CF.k){const x=cov(c)[CF.k];
+    if(CF.op==="none"&&x>0)return false;
+    if(CF.op==="goal"&&x>=(CF.k==="life"?lifeTarget(c):target(CF.k)))return false;
+    if(CF.op==="lt"&&CF.v!==""&&!(x<num(CF.v)))return false;
+    if(CF.op==="gte"&&CF.v!==""&&!(x>=num(CF.v)))return false}
+  return true;
 }

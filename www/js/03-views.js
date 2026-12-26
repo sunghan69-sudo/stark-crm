@@ -27,7 +27,7 @@ function render(){
   if(S.mode==="loading"||(S.mode==="cloud"&&!S.loaded)){m.innerHTML=`<div class="empty"><b>載入中…</b>正在讀取你的客戶資料</div>`;return}
   const banner=S.mode==="local"?`<div class="banner">💾 目前為<b>本機模式</b>：資料只存在這台裝置。到「設定」可以改用雲端同步，或匯出備份。</div>`:"";
   if(S.view==="products"&&!canProd())S.view="dashboard";if(S.view==="invrep"&&!canInv())S.view="dashboard";
-  const fn={dashboard:vDash,clients:vClients,reminders:vRem,claims:vClaims,services:vSvc,ecard:vCard,marketing:vMkt,compare:vCompare,invrep:vInv,cars:vCars,circulars:vCirculars,setup:vSetup,products:vProducts,admin:vAdmin}[S.view]||vDash;
+  const fn={dashboard:vDash,clients:vClients,reminders:vRem,claims:vClaims,fincalc:vFin,services:vSvc,ecard:vCard,marketing:vMkt,compare:vCompare,invrep:vInv,cars:vCars,circulars:vCirculars,setup:vSetup,products:vProducts,admin:vAdmin}[S.view]||vDash;
   const pendN2=S.isAdmin&&S.view!=="admin"?(S.apps||[]).filter(a=>a.status==="pending"&&!(S.members||{})[a.uid]).length+(S.resets||[]).filter(a=>a.status==="pending").length+(S.repairs||[]).length:0;
   m.innerHTML=banner+(pendN2?`<a href="#admin" class="banner" style="display:block;background:#fff4e5;border-color:#f7d9a8;color:#8a4b00;text-decoration:none">🔔 有 ${pendN2} 件申請（加入／重設密碼）等待你覆核，點這裡處理 ›</a>`:"")+fn();
 }
@@ -244,6 +244,23 @@ function vFamGrid(){const q=FQ.trim().toLowerCase();let hs=households();
    <div class="sbar"><span class="sbi">🔍</span><input class="inp search" id="fq" placeholder="搜尋戶長、家人姓名或電話…" value="${esc(FQ)}" autocomplete="off"></div>
    ${hs.length?`<div class="hhgrid">${cards}</div>`:`<div class="card empty"><b>找不到符合的家庭</b>換個關鍵字試試</div>`}
    <button class="dfab" data-act="newClient" aria-label="新增客戶" title="新增客戶">＋</button>`}
+/* 保障篩選面板 */
+function vCovFilter(n){
+  const o=(v,t,cur)=>`<option value="${esc(v)}" ${String(v)===String(cur)?"selected":""}>${esc(t)}</option>`;
+  const u=(COV.find(x=>x.k===CF.k)||{}).u||"";const needV=CF.op==="lt"||CF.op==="gte";
+  return `<div class="cfbox"><button type="button" class="cfh" data-act="cfOpen" aria-expanded="${CF.open?"true":"false"}"><b>保障篩選</b><span class="sub">${cfOn()?`符合 ${n} 位`:"自訂條件找漏買、額度不足的客戶"}</span><span class="sp"></span>${CF.open?"▴":"▾"}</button>
+  ${CF.open?`<div class="cfb"><div class="form">
+    <label>保障項目<select class="inp" data-cf="k">${o("","不限",CF.k)}${COV.map(x=>o(x.k,x.n,CF.k)).join("")}</select></label>
+    <label>額度<select class="inp" data-cf="op" ${CF.k?"":"disabled"}>${o("none","完全沒有",CF.op)}${o("goal","低於建議目標",CF.op)}${o("lt","低於指定額度",CF.op)}${o("gte","達到指定額度以上",CF.op)}</select></label>
+    <label>指定額度${u?`（${u}）`:""}<input class="inp" type="number" min="0" inputmode="decimal" data-cf="v" value="${esc(CF.v)}" ${CF.k&&needV?"":"disabled"}></label>
+    <label>險種<select class="inp" data-cf="pt">${o("","不限",CF.pt)}${PTYPES.map(t=>o(t,t,CF.pt)).join("")}</select></label>
+    <label>購買狀況<select class="inp" data-cf="ph" ${CF.pt?"":"disabled"}>${o("no","還沒買",CF.ph)}${o("yes","已經買過",CF.ph)}</select></label>
+    <label>性別<select class="inp" data-cf="g">${o("","不限",CF.g)}${o("男","男",CF.g)}${o("女","女",CF.g)}</select></label>
+    <label>年齡從<input class="inp" type="number" min="0" max="120" inputmode="numeric" data-cf="a1" value="${esc(CF.a1)}"></label>
+    <label>年齡到<input class="inp" type="number" min="0" max="120" inputmode="numeric" data-cf="a2" value="${esc(CF.a2)}"></label>
+    <label class="cfc"><span><input type="checkbox" data-cf="hp" ${CF.hp?"checked":""}> 只看已建保單的客戶</span></label></div>
+    <div class="row" style="margin-top:10px"><span class="hint">依系統內的有效保單計算，沒建檔的保單不會算進去。</span><span class="sp"></span>${cfOn()?`<button type="button" class="btn sm" data-act="cfClear">清除條件</button>`:""}</div></div>`:""}</div>`;
+}
 function vClients(){if(CVIEW==="fam")return vFamGrid();
   const list=filtered();const tags=[...new Set(S.clients.flatMap(c=>c.tags||[]))];
   let lastFam=null;
@@ -261,14 +278,15 @@ function vClients(){if(CVIEW==="fam")return vFamGrid();
       <td class="hide-m">${(c.tags||[]).map(t=>`<span class="tag o">${esc(t)}</span>`).join("")}</td></tr>`;
   }).join("");
   return `<div class="top ptop"><div><h1>客戶保單資訊</h1><div class="sub">共 ${S.clients.length} 位${list.length!==S.clients.length?`・符合 ${list.length} 位`:""}</div></div>
-   <div class="row pact"><div class="seg"><button class="btn sm on" data-act="cview" data-v="list">☰ 列表</button><button class="btn sm" data-act="cview" data-v="fam">🏠 家庭</button></div>${pMore(`<button class="pmi" data-act="bulkPdf">📂 批次匯入保單 PDF</button>${S.isAdmin?`<label class="pmi">📥 匯入永旭保單<input type="file" id="polFile" accept=".json,application/json" style="display:none"></label><button class="pmi" data-act="polAudit">🩺 保單健檢</button>`:""}${list.length&&S.filter!=="all"?`<button class="pmi" data-act="bulkMsg">📣 對這 ${list.length} 位群發關懷訊息</button>`:""}`)}<button class="btn p hide-m" data-act="newClient">＋ 新增客戶</button></div></div>
+   <div class="row pact"><div class="seg"><button class="btn sm on" data-act="cview" data-v="list">☰ 列表</button><button class="btn sm" data-act="cview" data-v="fam">🏠 家庭</button></div>${pMore(`<button class="pmi" data-act="bulkPdf">📂 批次匯入保單 PDF</button>${S.isAdmin?`<label class="pmi">📥 匯入永旭保單<input type="file" id="polFile" accept=".json,application/json" style="display:none"></label><button class="pmi" data-act="polAudit">🩺 保單健檢</button>`:""}${list.length&&(S.filter!=="all"||cfOn())?`<button class="pmi" data-act="bulkMsg">📣 對這 ${list.length} 位群發關懷訊息</button>`:""}`)}<button class="btn p hide-m" data-act="newClient">＋ 新增客戶</button></div></div>
    ${vCircMarquee()}
    <div class="sbar"><span class="sbi">🔍</span><input class="inp search" id="q" placeholder="搜尋姓名、電話、地址、標籤、家庭…" value="${esc(S.q)}" autocomplete="off"></div>
    <div class="chips hs">${FILTERS.map(f=>`<button class="chip ${S.filter===f.id?"on":""}" data-act="filter" data-f="${f.id}">${f.n}</button>`).join("")}${String(S.filter||"").startsWith("st:")?`<button class="chip on" data-act="filter" data-f="all">階段：${esc(S.filter.slice(3))} ✕</button>`:""}</div>
+   ${vCovFilter(list.length)}
    ${tags.length?`<div class="chips hs tagrow"><span class="sub" style="padding:5px 0;flex:0 0 auto">標籤</span>${tags.map(t=>`<button class="chip ${S.tag===t?"on":""}" data-act="tagf" data-t="${esc(t)}">#${esc(t)}</button>`).join("")}</div>`:""}
    <div class="card" style="padding:6px 8px;overflow-x:auto">${list.length?`<table class="tbl"><thead><tr><th>客戶</th><th class="hide-m">家庭</th><th>階段</th><th class="hide-m">保單</th><th class="hide-m">保障缺口</th><th class="hide-m">上次聯絡</th><th class="hide-m">標籤</th></tr></thead><tbody>${rows}</tbody></table>`:`<div class="empty"><b>沒有符合的客戶</b>${S.clients.length?"換個篩選條件試試":"按右上角「新增客戶」開始"}</div>`}</div>
    ${list.length>CSHOW?`<div class="row" style="margin-top:10px;justify-content:center"><button class="btn" data-act="moreC">顯示更多（已顯示 ${shown.length} / ${list.length}）</button></div>`:""}
-   ${list.length&&S.filter!=="all"?`<div class="row hide-m" style="margin-top:12px"><button class="btn" data-act="bulkMsg">📣 對這 ${list.length} 位群發關懷訊息</button></div>`:""}
+   ${list.length&&(S.filter!=="all"||cfOn())?`<div class="row hide-m" style="margin-top:12px"><button class="btn" data-act="bulkMsg">📣 對這 ${list.length} 位群發關懷訊息</button></div>`:""}
    <button class="dfab" data-act="newClient" aria-label="新增客戶" title="新增客戶">＋</button>`;
 }
 function pMore(inner){if(!String(inner).trim())return "";return `<details class="pmore"><summary class="btn" title="更多功能">⋯<span class="hide-m"> 更多</span></summary><div class="pmenu">${inner}</div></details>`}

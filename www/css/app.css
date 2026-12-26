@@ -669,3 +669,15 @@ body:has(#libBar) .main{padding-bottom:220px}
 .cmpi{margin:0;min-width:0}.cmpi img{width:100%;height:auto;display:block;border:1px solid var(--line);border-radius:10px}
 .cmpi figcaption{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px;font-size:14px}
 @media(max-width:900px){.cmp th,.cmp td{padding:10px 7px;min-width:102px}.cmp th:first-child{min-width:92px;width:92px;font-size:13px}.cmpg{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.cmpi figcaption{flex-direction:column;align-items:flex-start}}
+/* 保障篩選、雷達圖、財務試算（v133） */
+.cfbox{background:#fff;border:1px solid var(--line);border-radius:12px;margin:10px 0}
+.cfh{width:100%;display:flex;align-items:center;gap:10px;background:none;border:0;padding:11px 14px;text-align:left;color:var(--ink);font-size:14px;cursor:pointer}
+.cfb{padding:4px 14px 14px}.cfb .inp:disabled{background:#f1f3f6;color:#8a94a3}
+.form label.cfc{justify-content:flex-end}.cfc span{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--ink);padding:8px 0}
+.cradar{display:flex;align-items:center;justify-content:center;gap:24px;flex-wrap:wrap;margin:8px 0 10px}.cradar svg{width:100%;max-width:400px;height:auto}
+.crn{display:flex;flex-direction:column;gap:4px;max-width:190px}.crn b{font-size:34px;line-height:1.1;color:var(--pri)}.crn small{font-size:17px;color:var(--muted)}
+.fseg{margin:4px 0 14px}.fgrid{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}.form.finf{grid-template-columns:1fr 1fr}.finf label{justify-content:flex-end}
+.finbig{display:flex;flex-direction:column;gap:2px;margin-bottom:10px}.finbig span{color:var(--muted);font-size:13.5px}.finbig b{font-size:32px;line-height:1.2;color:var(--pri)}
+.fint{margin-bottom:10px}.fint td{padding:9px 4px}.fint .r{font-weight:700;white-space:nowrap}
+@media(max-width:900px){.fgrid{grid-template-columns:1fr}}
+@media(max-width:600px){.cfb .form{grid-template-columns:1fr 1fr}.fseg{display:flex}.fseg .btn{flex:1;justify-content:center;padding:9px 6px}}

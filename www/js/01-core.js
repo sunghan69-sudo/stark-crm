@@ -10,6 +10,7 @@ const VIEWS=[
   {id:"cars",ic:"🚗",n:"車險管理專區",s:"車險"},
   {id:"reminders",ic:"🔔",n:"保單提醒",s:"提醒",more:1},
   {id:"claims",ic:"🧮",n:"怎麼賠",s:"理賠",more:1},
+  {id:"fincalc",ic:"🧾",n:"財務試算",s:"試算",more:1},
   {id:"ecard",ic:"🪪",n:"名片",s:"名片",more:1},
   {id:"marketing",ic:"📣",n:"熱賣商品投資型標的",s:"熱賣標的"},
   {id:"compare",ic:"⚖",n:"熱門商品比較專區",s:"商品比較"},
@@ -169,5 +170,5 @@ const SVGI={scale:'<path d="M12 4v16M8 20h8M5 7h14M5 7l-3 7h6zM19 7l-3 7h6z"/>',
   logout:'<path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/><path d="M10 16l-4-4 4-4"/><path d="M6 12h10"/>',
   cash:'<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6.5 9.5v.01M17.5 14.5v.01"/>'
 };
-const NAVIC={dashboard:"home",circulars:"doc",clients:"users",cars:"car",reminders:"bell",claims:"calc",ecard:"card",marketing:"mega",compare:"scale",invrep:"trend",products:"book",setup:"gear",admin:"shield"};
+const NAVIC={dashboard:"home",circulars:"doc",clients:"users",cars:"car",reminders:"bell",claims:"calc",fincalc:"cash",ecard:"card",marketing:"mega",compare:"scale",invrep:"trend",products:"book",setup:"gear",admin:"shield"};
 function svgIc(n){return SVGI[n]?`<svg class="svi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${SVGI[n]}</svg>`:""}

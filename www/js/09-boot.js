@@ -113,7 +113,7 @@ document.addEventListener("click",async e=>{
     case "dSent":markSent(el.dataset.id,el.dataset.key);break;
     case "dCopy":copy(el.dataset.msg);markSent(el.dataset.id,el.dataset.key,true);break;
     case "dLine":markSent(el.dataset.id,el.dataset.key,true);break;
-    case "dGo":if(el.dataset.f)S.filter=el.dataset.f;S.q="";S.tag="";CSHOW=60;location.hash=el.dataset.v||"clients";render();break;
+    case "dGo":cfClear();if(el.dataset.f)S.filter=el.dataset.f;S.q="";S.tag="";CSHOW=60;location.hash=el.dataset.v||"clients";render();break;
     case "dSearch":S.q="";location.hash="clients";render();setTimeout(()=>{const q=document.getElementById("q");if(q)q.focus()},120);break;
     case "propCo":propCo=el.dataset.v||"";render();break;
     case "cview":CVIEW=el.dataset.v;try{localStorage.setItem("stark-cview",CVIEW)}catch(e){}render();break;
@@ -128,11 +128,14 @@ document.addEventListener("click",async e=>{
     case "switchClient":openClient(el.dataset.id,M.tab);break;
     case "close":closeModal();break;
     case "mtab":M.tab=el.dataset.t;M.editPol=null;drawModal();break;
-    case "filter":S.filter=el.dataset.f;CSHOW=60;render();break;
+    case "cfOpen":CF.open=!CF.open;render();break;
+    case "cfClear":cfClear();CSHOW=60;render();break;
+    case "finTab":FIN.tab=el.dataset.v;render();break;
+    case "filter":if(el.dataset.f==="all")cfClear();S.filter=el.dataset.f;CSHOW=60;render();break;
     case "tagf":S.tag=S.tag===el.dataset.t?"":el.dataset.t;CSHOW=60;render();break;
     case "moreC":CSHOW+=120;render();break;
     case "moreP":PSHOW+=160;render();break;
-    case "gapgo":S.filter={ci:"noci",med:"nomed",acc:"noacc",ltc:"noltc",life:"all"}[el.dataset.k];if(el.dataset.k==="life")S.q="";location.hash="clients";render();break;
+    case "gapgo":cfClear();S.q="";S.tag="";CSHOW=60;CF.k=el.dataset.k;CF.op="none";CF.open=true;S.filter="all";CVIEW="list";location.hash="clients";render();break;
     case "remDays":S.remDays=+el.dataset.d;render();break;
     case "remHideTog":{const k=el.dataset.k;const s=remHideSet();el.checked?s.delete(k):s.add(k);try{localStorage.setItem("stark-rem-hide",JSON.stringify([...s]))}catch(e){}render();break}
     case "copyMsg":copy(el.dataset.msg);break;
@@ -262,6 +265,11 @@ document.addEventListener("input",e=>{if(e.target.id==="invQ"){invQ=e.target.val
 document.addEventListener("input",e=>{if(e.target.id==="carQ"&&!e.isComposing){CARQ=e.target.value;debRender("carQ")}});
 document.addEventListener("compositionend",e=>{if(e.target.id==="carQ"){CARQ=e.target.value;debRender("carQ")}});
 document.addEventListener("change",e=>{if(e.target.id==="mktgAmt"){const v=Math.max(1,num(e.target.value)||100);mktgAmt=v*10000;render()}});
+/* 保障篩選：選完或輸入完才重算，畫面重繪後把游標放回原欄位 */
+document.addEventListener("change",e=>{const k=e.target.dataset&&e.target.dataset.cf;if(!k)return;CF[k]=e.target.type==="checkbox"?e.target.checked:e.target.value;CSHOW=60;
+  setTimeout(()=>{const a=document.activeElement,f=a&&a.dataset&&a.dataset.cf;render();if(f){const q=document.querySelector(`[data-cf="${f}"]`);if(q)q.focus()}},0)});
+/* 財務試算：只更新結果區，不重繪輸入框 */
+document.addEventListener("input",e=>{const k=e.target.dataset&&e.target.dataset.fin;if(!k)return;FIN[FIN.tab][k]=e.target.value;const o=document.getElementById("finOut");if(o)o.innerHTML=finOut()});
 document.addEventListener("change",e=>{if(e.target.id==="maskNm"){MASK=e.target.checked;try{localStorage.setItem("stark-mask",MASK?"1":"0")}catch(_){}render()}});
 /* 搜尋框：值即時更新，畫面等停止輸入 180ms 才重繪一次，手機打字不卡、鍵盤不閃 */
 let _debT=null;function debRender(id){clearTimeout(_debT);_debT=setTimeout(()=>{const el0=document.getElementById(id);const pos=el0&&document.activeElement===el0?el0.selectionStart:null;render();const q=document.getElementById(id);if(q&&pos!=null){q.focus();try{q.setSelectionRange(pos,pos)}catch(_){}}},180)}

@@ -667,3 +667,62 @@ async function circAdd(files){if(!S.isAdmin||!files.length)return;const fs=circF
       const bt=fs.batch();for(let i=0;i<imgs.length;i++)bt.set(fs.collection("circularPages").doc(id+"_p"+(i+1)),{cid:id,n:i+1,img:imgs[i]});
       bt.set(ref,{co:v.co,date:v.date,no:v.no,title:v.title,summary:v.summary,marquee:v.marquee||v.title,deadline:v.deadline,points:v.points.split("\n").map(s=>s.trim()).filter(Boolean),pages:imgs.length,createdAt:new Date().toISOString()});await bt.commit();
       box.remove();toast("已新增公文");loadCircs(true)}catch(e){ev.target.disabled=false;toast("儲存失敗："+(e&&e.code||e&&e.message||e))}}}
+
+/* ========== 財務試算：儲蓄險 IRR、房貸、退休缺口（純計算，不存任何客戶資料） ========== */
+let FIN={tab:"irr",
+  irr:{prem:100000,pay:6,yr:10,amt:650000,cash:0,from:7},
+  loan:{amt:1000,rate:2.2,yr:30,grace:0},
+  ret:{now:45,ret:65,end:85,exp:40000,inf:2,have:200,pen:20000,r1:4,r2:2}};
+const FINF={
+  irr:[["prem","每年保費（元）",1],["pay","繳費年期（年）",1],["yr","第幾年底領回",1],["amt","該年底領回金額（元）",1],["cash","每年生存金（元，沒有填 0）",1],["from","生存金從第幾年底開始領",1]],
+  loan:[["amt","貸款金額（萬元）",1],["rate","年利率（%）",.01],["yr","貸款年限（年）",1],["grace","寬限期（年）",1]],
+  ret:[["now","目前年齡",1],["ret","預計退休年齡",1],["end","規劃到幾歲",1],["exp","退休後每月生活費（元，以現在物價）",1],["inf","通貨膨脹率（%）",.1],["have","目前已準備（萬元）",1],["pen","退休後每月可領年金（元，勞保勞退等）",1],["r1","退休前投資報酬率（%）",.1],["r2","退休後投資報酬率（%）",.1]]};
+function finNpv(fl,r){return fl.reduce((a,f)=>a+f[1]/Math.pow(1+r,f[0]),0)}
+/* 內部報酬率：保費年初繳、領回年底給；二分法求解，算不出來回傳 null */
+function finIrr(d){
+  const pay=Math.round(num(d.pay)),yr=Math.round(num(d.yr)),from=Math.max(1,Math.round(num(d.from)));
+  if(!(num(d.prem)>0)||num(d.amt)<0||num(d.cash)<0||pay<1||yr<pay||yr>120)return null;
+  const fl=[];for(let t=0;t<pay;t++)fl.push([t,-num(d.prem)]);
+  for(let t=from;t<=yr;t++)if(num(d.cash))fl.push([t,num(d.cash)]);
+  fl.push([yr,num(d.amt)]);
+  const got=fl.filter(f=>f[1]>0).reduce((a,f)=>a+f[1],0),paid=num(d.prem)*pay;
+  let lo=-.95,hi=1;if(!(got>0)||finNpv(fl,lo)<0||finNpv(fl,hi)>0)return {irr:null,paid,got};
+  for(let i=0;i<200;i++){const m=(lo+hi)/2;if(finNpv(fl,m)>0)lo=m;else hi=m}
+  return {irr:(lo+hi)/2,paid,got};
+}
+/* 房貸：寬限期只繳息，之後本息平均或本金平均攤還 */
+function finLoan(d){
+  const P=num(d.amt)*1e4,i=num(d.rate)/1200,N=Math.round(num(d.yr)*12),g=Math.round(num(d.grace)*12),n=N-g;
+  if(!(P>0)||i<0||n<1||g<0||N>600)return null;
+  const pm=i?P*i/(1-Math.pow(1+i,-n)):P/n,gi=P*i;
+  return {g,gi,pm,int1:gi*g+pm*n-P,first:P/n+P*i,last:P/n*(1+i),int2:gi*g+P*i*(n+1)/2};
+}
+/* 退休缺口：生活費逐年隨通膨增加，年金以固定金額計（保守） */
+function finRet(d){
+  const n=num(d.ret)-num(d.now),y=Math.round(num(d.end)-num(d.ret));
+  if(n<0||y<1||y>80||n>90)return null;
+  const g=num(d.inf)/100,r1=num(d.r1)/100,r2=num(d.r2)/100;if(g<=-1||r1<=-1||r2<=-1)return null;
+  const exp=num(d.exp)*Math.pow(1+g,n);let need=0;
+  for(let k=0;k<y;k++)need+=Math.max(0,exp*Math.pow(1+g,k)-num(d.pen))*12/Math.pow(1+r2,k);
+  const have=num(d.have)*1e4*Math.pow(1+r1,n),gap=Math.max(0,need-have),m=Math.round(n*12),im=Math.pow(1+r1,1/12)-1;
+  return {n,y,exp,need,have,gap,save:!gap?0:m<1?null:Math.abs(im)<1e-12?gap/m:gap*im/(Math.pow(1+im,m)-1)};
+}
+function finOut(){
+  const d=FIN[FIN.tab],Y=v=>fmt(Math.round(v))+" 元",W=v=>fmt(Math.round(v/1e4))+" 萬";
+  const box=(big,lab,rows,note)=>`<div class="finbig"><span>${lab}</span><b>${big}</b></div><table class="tbl fint"><tbody>${rows.map(r=>`<tr><td>${r[0]}</td><td class="r">${r[1]}</td></tr>`).join("")}</tbody></table>${note?`<div class="hint">${note}</div>`:""}`;
+  const bad=t=>`<div class="empty"><b>這組數字算不出來</b>${t}</div>`;
+  if(FIN.tab==="irr"){const r=finIrr(d);if(!r)return bad("請確認保費大於 0、領回金額不是負數，而且領回年度不早於繳費期滿");
+    return box(r.irr==null?"無法計算":(r.irr*100).toFixed(2)+"%","內部報酬率（IRR，年複利）",[["總繳保費",Y(r.paid)],["總領回",Y(r.got)],["領回減總繳",Y(r.got-r.paid)]],"保費以每年年初繳、領回以年底給付計算。領回金額請用建議書上的保證金額；宣告利率或分紅不是保證，要另外說明。")}
+  if(FIN.tab==="loan"){const r=finLoan(d);if(!r)return bad("請確認貸款金額，以及寬限期短於貸款年限");
+    return box(Y(r.pm),r.g?"寬限期後每月應繳（本息平均）":"每月應繳（本息平均）",[...(r.g?[["寬限期每月利息",Y(r.gi)]]:[]),["本息平均：總利息",W(r.int1)],["本金平均：第一期",Y(r.first)],["本金平均：最後一期",Y(r.last)],["本金平均：總利息",W(r.int2)]],"以固定利率估算，實際以銀行核貸條件為準。")}
+  const r=finRet(d);if(!r)return bad("請確認年齡順序：目前 ≤ 退休 ＜ 規劃終點");
+  return box(r.gap?(r.save==null?W(r.gap):Y(r.save)):"已足夠",r.gap?(r.save==null?"退休金缺口（退休時價值）":"從現在起每月要準備"):"退休準備",[["距離退休",r.n+" 年"],["退休第一年每月生活費（含通膨）",Y(r.exp)],[`退休時需要準備（領 ${r.y} 年，已扣年金）`,W(r.need)],["目前準備金到退休時",W(r.have)],["缺口（退休時價值）",W(r.gap)]],"報酬率是假設值，不代表保證收益。年金以固定金額估算，沒有計入調升。");
+}
+function vFin(){
+  const d=FIN[FIN.tab];
+  return `<div class="top ptop"><div><h1>財務試算</h1><div class="sub">面談時快速試算，數字不會儲存</div></div></div>
+  <div class="seg fseg">${[["irr","儲蓄險 IRR"],["loan","房屋貸款"],["ret","退休缺口"]].map(([k,n])=>`<button class="btn ${FIN.tab===k?"on":""}" data-act="finTab" data-v="${k}">${n}</button>`).join("")}</div>
+  <div class="fgrid"><div class="card"><div class="form finf">${FINF[FIN.tab].map(([k,n,st])=>`<label>${n}<input class="inp" type="number" min="0" step="${st===1?"any":st}" inputmode="decimal" data-fin="${k}" value="${esc(d[k])}"></label>`).join("")}</div></div>
+  <div class="card" id="finOut" aria-live="polite">${finOut()}</div></div>
+  <div class="hint" style="margin-top:10px">試算結果僅供溝通參考，不是報價，也不是投資建議。</div>`;
+}

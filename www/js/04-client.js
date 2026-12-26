@@ -182,6 +182,20 @@ async function runFinfoCheck(c0,quiet,onProg){if(S.finfoBusy)return;if(!(window.
   const fc={at:Date.now(),sig:finfoSig(c),items:items.sort((a,b)=>(a.ok-b.ok)||(a.n-b.n)).map(({n,...x})=>x)};
   const base=clone(cById(c.id)||c);base.finfoCheck=fc;await saveClient(base);if(M&&M.c&&M.c.id===c.id)M.c.finfoCheck=clone(fc);redraw();
   if(quiet)return true;const bad=items.filter(x=>!x.ok).length;toast(bad?`Finfo 對照完成：${bad} 項需確認`:"Finfo 對照完成：全部一致")}
+/* 保障雷達圖：各項目前額度 ÷ 建議目標，超過 100% 以 100% 畫 */
+function covRadar(c,v){
+  const cx=170,cy=132,R=88,n=COV.length;
+  const pt=(i,r)=>{const a=-Math.PI/2+i*2*Math.PI/n;return [cx+Math.cos(a)*R*r,cy+Math.sin(a)*R*r]};
+  const poly=f=>COV.map((x,i)=>pt(i,f(x,i)).map(z=>z.toFixed(1)).join(",")).join(" ");
+  const rs=COV.map(x=>{const t=x.k==="life"?lifeTarget(c):target(x.k);return t>0?Math.max(0,v[x.k]/t):1});
+  const ok=rs.filter(r=>r>=1).length;
+  return `<div class="cradar"><svg viewBox="0 0 340 264" role="img" aria-label="保障雷達圖，${n} 項中有 ${ok} 項達到建議目標">
+    ${[.25,.5,.75,1].map(k=>`<polygon points="${poly(()=>k)}" fill="none" stroke="var(--line)" stroke-width="${k===1?1.6:1}"/>`).join("")}
+    ${COV.map((x,i)=>{const p=pt(i,1);return `<line x1="${cx}" y1="${cy}" x2="${p[0].toFixed(1)}" y2="${p[1].toFixed(1)}" stroke="var(--line)"/>`}).join("")}
+    <polygon points="${poly((x,i)=>Math.min(1,rs[i]))}" fill="var(--pri2)" fill-opacity=".2" stroke="var(--pri2)" stroke-width="2" stroke-linejoin="round"/>
+    ${COV.map((x,i)=>{const p=pt(i,Math.min(1,rs[i])),q=pt(i,1.17),dx=q[0]-cx;return `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="3" fill="${rs[i]>=1?"var(--ok)":rs[i]>=.5?"var(--warn)":"var(--bad)"}"/><text x="${q[0].toFixed(1)}" y="${(q[1]+4).toFixed(1)}" font-size="11.5" fill="var(--ink)" text-anchor="${Math.abs(dx)<5?"middle":dx>0?"start":"end"}">${esc(x.n)}</text>`}).join("")}
+  </svg><div class="crn"><b>${ok}<small> / ${n}</small></b><span>項達到建議目標</span><span class="hint">外圈＝建議目標，色塊越滿保障越完整</span></div></div>`;
+}
 function mCov(){
   const c=M.c;const v=cov(c);
   const fam=c.family?S.clients.filter(x=>x.family===c.family):[c];
@@ -189,6 +203,7 @@ function mCov(){
     ${fam.map(x=>{const xv=x.id===c.id?v:cov(x);const xa=x.id===c.id?annualSum(c):annualSum(x);return `<tr><td class="nm">${esc(x.name)}<div class="sub">${esc(x.relation||"")}</div></td><td>${((x.id===c.id?c:x).policies||[]).filter(active).length}</td><td>${fmt(xa)}</td>${["life","med","ci","acc"].map(k=>`<td class="hide-m">${xv[k]>0?fmt(xv[k]):`<span style="color:var(--bad)">缺</span>`}</td>`).join("")}</tr>`}).join("")}
     <tr><td class="nm">全家合計</td><td></td><td class="nm">${fmt(fam.reduce((a,x)=>a+(x.id===c.id?annualSum(c):annualSum(x)),0))}</td><td colspan="4" class="hide-m"></td></tr></tbody></table>`:"";
   return `<div class="row"><h3 style="margin:0">保障總覽 vs 建議目標</h3><span class="sp"></span><span class="hint">目標可在「設定」調整</span></div>
+  ${covRadar(c,v)}
   ${COV.map(x=>{const t=x.k==="life"?lifeTarget(c):target(x.k);const r=t?v[x.k]/t:1;const cls=r>=1?"ok":r>=.5?"mid":"low";
     return `<div class="covrow"><div class="n">${x.n}</div><div class="bar"><i class="${cls}" style="width:${Math.min(100,r*100)}%"></i></div><div class="x"><b style="color:var(--ink)">${fmt(v[x.k])}</b> / ${fmt(t)} ${x.u}${r<1?` <span style="color:var(--bad)">缺 ${fmt(t-v[x.k])}</span>`:" ✓"}</div></div>`}).join("")}
   <div class="row" style="margin-top:12px"><button class="btn" data-act="copyCov">複製保障摘要給客戶</button><button class="btn" data-act="gotoClaim">→ 理賠情境試算</button><button class="btn a" data-act="report">📄 保單健檢報表</button>${finfoBtn(c)}</div>${finfoBox(c)}${famRows}${mCovDetail()}`;
